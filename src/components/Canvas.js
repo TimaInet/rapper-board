@@ -9,6 +9,8 @@ import {
   getActivePage,
   getState,
   groupSelectedCards,
+  isBoardAiLive,
+  isCardAiAlive,
   openChatCardInPanel,
   moveOrReparentCard,
   renameArea,
@@ -143,8 +145,15 @@ function renderCardBody(card) {
 function renderCardElement(card, areaId, state) {
   const isSelected = state.selectedCardIds.includes(card.id);
   const isSyncedChat = state.activeChatCardId === card.id;
+  const aiAlive = isCardAiAlive(card, state);
   const classes = ['board-card', `card-type-${card.type}`];
   if (isSelected || isSyncedChat) classes.push('card-selected');
+  if (aiAlive) {
+    classes.push('ai-alive');
+    if ((card.kicker || '').toUpperCase().includes('CHATGPT')) {
+      classes.push('ai-variant-chatgpt');
+    }
+  }
   if (card.highlight === 'final') classes.push('highlight-final');
   else if (card.highlight === 'blue') classes.push('highlight-blue');
   else if (card.highlight === 'amber') classes.push('highlight-amber');
@@ -181,7 +190,7 @@ function renderCardElement(card, areaId, state) {
               ×
             </button>
           </span>
-          ${card.includedInContext ? '<span title="В контексте ИИ" style="color:var(--accent-blue);font-size:10px;">●</span>' : ''}
+          ${card.includedInContext ? `<span title="В контексте ИИ" style="color:${aiAlive ? '#ffffff' : 'var(--text-muted)'};font-size:10px;">●</span>` : ''}
         </span>
       </div>
       ${renderCardBody(card)}
@@ -311,19 +320,34 @@ function updateLiveConnectorsInDom(stage, page) {
 
 function renderCursors(page) {
   const first = page.areas[0];
+  const second = page.areas[1];
   if (!first) return '';
 
   const cursorSvg = `
     <svg width="14" height="16" viewBox="0 0 14 16" fill="none">
-      <path d="M1.5 1.5L12.5 6.8L7.2 8.7L5.2 14L1.5 1.5Z" fill="#f1f3f6" stroke="#090a0d" stroke-width="1.2"/>
+      <path d="M1.5 1.5L12.5 6.8L7.2 8.7L5.2 14L1.5 1.5Z" fill="#ffffff" stroke="#08090b" stroke-width="1.2"/>
     </svg>
   `;
 
   return `
-    <div class="live-cursor" style="transform:translate(${first.x + first.width - 36}px, ${first.y + 8}px)">
-      ${cursorSvg}
-      <span class="cursor-tag ai">Claude</span>
+    <div class="live-cursor" style="left:${first.x + first.width - 18}px;top:${first.y - 12}px;">
+      <div class="live-cursor-inner">
+        ${cursorSvg}
+        <span class="cursor-tag ai">✦ Claude · читает контекст</span>
+      </div>
     </div>
+    ${
+      second
+        ? `
+      <div class="live-cursor" style="left:${second.x + 22}px;top:${second.y + second.height + 10}px;">
+        <div class="live-cursor-inner" style="animation-delay:-2.2s;">
+          ${cursorSvg}
+          <span class="cursor-tag ai-secondary">✦ ChatGPT · тарифы</span>
+        </div>
+      </div>
+    `
+        : ''
+    }
   `;
 }
 
@@ -350,9 +374,11 @@ export function renderCanvas() {
   const state = getState();
   const page = getActivePage(state);
   const activeArea = getActiveArea(state);
+  const aiLive = isBoardAiLive(state);
 
   const viewportClasses = ['canvas-viewport'];
   if (state.tool === 'hand') viewportClasses.push('panning-mode');
+  if (aiLive) viewportClasses.push('ai-live');
 
   const gridStyle = getGridStyle(state.viewport);
 
@@ -435,7 +461,7 @@ export function renderCanvas() {
         <button class="tool-btn ${state.showConnectors ? 'active' : ''}" data-action="toggle-connectors" title="Связи между задачами">
           ${ICONS.connect}
         </button>
-        <button class="tool-btn ${state.showCursors ? 'active' : ''}" data-action="toggle-cursors" title="Присутствие агентов на доске">
+        <button class="tool-btn ai-spark ${state.showCursors ? 'active' : ''}" data-action="toggle-cursors" title="Показать/скрыть ИИ и градиенты на доске">
           ${ICONS.spark}
         </button>
       </div>

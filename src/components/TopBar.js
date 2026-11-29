@@ -2,10 +2,12 @@ import {
   closeProjectTab,
   createProjectInstant,
   getState,
+  isBoardAiLive,
   openProjectTab,
   renameProject,
   setModal,
   setView,
+  toggleCursors,
 } from '../state/store.js';
 import { escapeHtml, ICONS, pluralRu } from '../utils/dom.js';
 
@@ -66,10 +68,14 @@ export function renderTopBar() {
         isBoard
           ? `
         <div class="topbar-right">
-          <span class="mcp-live-tag" title="Статус MCP-подключения">
+          <button
+            class="ai-presence-pill ${isBoardAiLive(state) ? 'is-live' : ''}"
+            data-action="toggle-ai-presence"
+            title="Переключить присутствие ИИ и градиенты на доске"
+          >
             <span class="pulse-dot"></span>
-            <span>MCP · ${pluralRu(state.agents.length, ['агент', 'агента', 'агентов'])}</span>
-          </span>
+            <span>${isBoardAiLive(state) ? 'ИИ активен' : 'ИИ · тишина'}</span>
+          </button>
           <div class="avatar-stack">${avatarsHtml}</div>
           <button class="topbar-btn" data-action="open-agents" title="Подключённые ИИ-агенты и MCP">
             ${ICONS.mcp}
@@ -135,6 +141,10 @@ export function bindTopBarEvents(root) {
       e.stopPropagation();
       closeProjectTab(btn.dataset.closeTab);
     });
+  });
+
+  root.querySelector('[data-action="toggle-ai-presence"]')?.addEventListener('click', () => {
+    toggleCursors();
   });
 
   root.querySelector('[data-action="open-agents"]')?.addEventListener('click', () => {

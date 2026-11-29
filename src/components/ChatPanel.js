@@ -4,6 +4,7 @@ import {
   getActiveArea,
   getActivePage,
   getState,
+  isBoardAiLive,
   publishChatToBoard,
   selectArea,
   sendChatMessage,
@@ -94,7 +95,7 @@ export function renderChatPanel() {
               <div class="msg-author ${msg.isAi ? 'is-ai' : ''}">
                 <span>${escapeHtml(msg.author)}</span>
               </div>
-              <div class="msg-bubble ${msg.isAi ? '' : 'is-user'}">
+              <div class="msg-bubble ${msg.isAi ? 'is-ai' : 'is-user'}">
                 <div>${escapeHtml(msg.text)}</div>
                 ${checklistHtml}
                 ${aiActions}
@@ -104,19 +105,24 @@ export function renderChatPanel() {
         })
         .join('')
     : `
-      <div style="color:var(--text-muted);font-size:12px;line-height:1.5;padding:8px 2px;">
+      <div style="color:var(--text-muted);font-size:12px;line-height:1.5;padding:6px 2px;">
         ${
           isProjectWide
-            ? 'Общий чат страницы: видит все задачи и свободные блоки. Выберите задачу на доске или задайте общий вопрос.'
-            : 'Ваш личный чат с ИИ. Сообщения автоматически сохраняются, а диалог можно вынести карточкой на доску.'
+            ? 'Общий чат страницы: видит все задачи и свободные блоки. Выберите задачу или задайте общий вопрос.'
+            : 'Ваш личный чат с ИИ. Когда начнёте диалог, здесь появится живой контекст задачи.'
         }
+        <div class="quick-prompts-row">
+          <button class="quick-prompt-chip" data-quick-prompt="Собери чек-лист релиза по задаче">✦ Чек-лист релиза</button>
+          <button class="quick-prompt-chip" data-quick-prompt="Какие риски видишь в текущем контексте?">✦ Найти риски</button>
+          <button class="quick-prompt-chip" data-quick-prompt="Сведи короткий итог по материалам">✦ Свести итог</button>
+        </div>
       </div>
     `;
 
   const thinkingHtml = state.isAiThinking
     ? `
       <div class="thinking-pill">
-        <span class="pulse-dot" style="background:var(--accent-blue);box-shadow:0 0 8px var(--accent-blue)"></span>
+        <span class="pulse-dot" style="background:#ffffff;box-shadow:0 0 10px #ffffff"></span>
         <span>${escapeHtml(state.selectedModel)} анализирует контекст...</span>
       </div>
     `
@@ -129,9 +135,10 @@ export function renderChatPanel() {
     : `Страница · ${page.name}`;
 
   const models = ['Claude', 'ChatGPT', 'Корпоративная модель'];
+  const aiLive = isBoardAiLive(state);
 
   return `
-    <aside class="chat-panel">
+    <aside class="chat-panel ${aiLive ? 'ai-live' : ''}">
       <div class="chat-header">
         <div class="chat-header-top">
           <div class="chat-title-wrap">
@@ -221,6 +228,12 @@ export function bindChatPanelEvents(root) {
 
   root.querySelectorAll('[data-publish-chat]').forEach((btn) => {
     btn.addEventListener('click', () => publishChatToBoard());
+  });
+
+  root.querySelectorAll('[data-quick-prompt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sendChatMessage(btn.dataset.quickPrompt);
+    });
   });
 
   root.querySelectorAll('[data-toggle-context]').forEach((btn) => {

@@ -5,6 +5,8 @@ import {
   getActivePage,
   getActiveProject,
   getState,
+  isBoardAiLive,
+  isCardAiAlive,
   renameArea,
   renamePage,
   selectArea,
@@ -67,7 +69,7 @@ export function renderSidebar() {
               ${getCardIcon(card.type)}
               <span class="tree-child-title">${escapeHtml(card.title)}</span>
             </span>
-            ${card.badge ? `<span style="font-size:9px;color:var(--accent-blue)">●</span>` : ''}
+            ${card.badge ? `<span style="font-size:9px;color:${isCardAiAlive(card, state) ? '#1ae6a3' : 'var(--text-muted)'}">●</span>` : ''}
           </button>
         `;
       };
@@ -207,7 +209,7 @@ export function renderSidebar() {
             <span class="sidebar-item-left">
               <span class="sidebar-item-title">${escapeHtml(agent.name)}</span>
             </span>
-            <span class="sidebar-mcp-tag">${escapeHtml(agent.mode)}</span>
+            <span class="sidebar-mcp-tag ${isBoardAiLive(state) ? 'ai-live' : ''}">${escapeHtml(agent.mode)}</span>
           </button>
         `
           )

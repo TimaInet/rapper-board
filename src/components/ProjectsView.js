@@ -9,8 +9,8 @@ export function renderProjectsView() {
       <div class="hub-container">
         <section class="hub-hero">
           <div>
-            <div class="hub-kicker">[ РАБОЧИЕ ПРОСТРАНСТВА КОМАНДЫ ]</div>
-            <h1 class="hub-title">ОДНА ДОСКА <span>ДЛЯ КОМАНДЫ И ИИ</span></h1>
+            <div class="hub-kicker">РАБОЧИЕ ПРОСТРАНСТВА КОМАНДЫ</div>
+            <h1 class="hub-title">Одна доска <span>для команды и ИИ</span></h1>
             <p class="hub-subtitle">
               Создавайте доску под каждый проект: собирайте заметки, файлы, ветки Git, диалоги с нейросетями
               и результаты внешних агентов через MCP в одном пространстве.
