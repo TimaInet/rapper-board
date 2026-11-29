@@ -1,19 +1,22 @@
-export const STORAGE_KEY = 'rapper-board-state-v5';
+export const STORAGE_KEY = 'rapper-board-state-v8';
 
 export function createSeedState() {
   return {
-    view: 'board', // 'board' | 'projects'
+    view: 'board', // 'projects' | 'board'
+    openTabIds: ['proj-mobile'],
     activeProjectId: 'proj-mobile',
-    activeAreaId: 'area-userflow',
+    activeAreaId: 'area-userflow', // null = project-wide mode (all areas deselected)
+    selectedCardId: null,
+    expandedAreaIds: ['area-userflow'],
     selectedModel: 'Claude',
-    tool: 'select', // 'select' | 'hand' | 'frame'
+    tool: 'select', // 'select' | 'hand'
     showCursors: true,
     showConnectors: true,
     isAiThinking: false,
     toast: null,
     modal: null,
     viewport: {
-      x: 14,
+      x: 12,
       y: 36,
       zoom: 1,
     },
@@ -29,7 +32,7 @@ export function createSeedState() {
         name: 'Claude',
         mode: 'MCP',
         status: 'Подключён к доске',
-        description: 'Читает материалы выбранной области и связанные решения проекта через MCP.',
+        description: 'Читает материалы выбранной области и связанные решения проекта через MCP, отправляет результаты обратно карточкой.',
       },
       {
         id: 'agent-chatgpt',
@@ -51,24 +54,24 @@ export function createSeedState() {
         {
           id: 'prm-1',
           title: 'Собери требования из отзывов',
-          body: 'Проанализируй приложенные отзывы клиентов, выдели топ-5 повторяющихся болей и сформулируй проверяемые требования с критериями готовности.',
+          body: 'Проанализируй приложенные отзывы клиентов, выдели топ-5 повторяющихся болей и сформулируй проверяемые требования.',
         },
         {
           id: 'prm-2',
           title: 'Сравни два варианта flow',
-          body: 'Сравни предложенные пользовательские сценарии по числу шагов, рискам отказа на шаге 2 и влиянию на конверсию.',
+          body: 'Сравни предложенные сценарии по числу шагов, рискам отказа на шаге 2 и влиянию на конверсию.',
         },
         {
           id: 'prm-3',
           title: 'Собери чек-лист для разработки',
-          body: 'На основе ТЗ, макета и зафиксированного решения области составь краткий чек-лист задач для фронтенда и бэкенда.',
+          body: 'На основе заметок области, макета и веток Git составь краткий чек-лист задач для фронтенда и бэкенда.',
         },
       ],
       skills: [
         {
           id: 'skl-1',
           title: 'Ревью пользовательских сценариев',
-          body: 'Перед ответом проверь: 1) какие гипотезы уже отвергли в решении области; 2) нет ли конфликтов с текущими ветками Git; 3) явно укажи допущения.',
+          body: 'Перед ответом проверь: 1) какие гипотезы уже отвергли в области; 2) нет ли конфликтов с ветками Git; 3) явно укажи допущения.',
         },
         {
           id: 'skl-2',
@@ -78,14 +81,14 @@ export function createSeedState() {
         {
           id: 'skl-3',
           title: 'Передача задачи без созвона',
-          body: 'Сформируй summary для следующего участника: цель, актуальные требования, что уже пробовали и почему отклонили, следующий шаг.',
+          body: 'Сформируй summary для следующего участника: цель, актуальные требования, что уже пробовали и следующий шаг.',
         },
       ],
       rules: [
         {
           id: 'rul-1',
           title: 'Не возвращаться к пуш-входу без нового теста',
-          body: 'Вход по push-уведомлению отклонён для MVP из-за низкой доставляемости на Android/iOS. Новые решения строить вокруг email/OTP.',
+          body: 'Вход по push-уведомлению отклонён для MVP из-за низкой доставляемости. Новые решения строить вокруг email/OTP.',
         },
         {
           id: 'rul-2',
@@ -98,16 +101,16 @@ export function createSeedState() {
       {
         id: 'hist-1',
         time: 'Сегодня, 16:40',
-        actor: 'Claude · MCP',
+        actor: 'Claude Desktop · MCP',
         areaTitle: 'Проработка userflow',
-        action: 'Собрал чек-лист по ТЗ на вход и макету Макет.fig (использован скилл «Ревью пользовательских сценариев»).',
+        action: 'Подключился к области по MCP, прочитал «ТЗ на вход» и «Макет.fig», добавил карточку результата с edge-case проверкой OTP.',
       },
       {
         id: 'hist-2',
         time: 'Сегодня, 15:18',
         actor: 'Алексей (Продакт)',
         areaTitle: 'Проработка userflow',
-        action: 'Подтвердил решение области: «Выбрали вход по почте: пуши доходят не до всех пользователей».',
+        action: 'Отметил заметку «ТЗ на вход» как итоговую спецификацию области.',
       },
       {
         id: 'hist-3',
@@ -123,8 +126,16 @@ export function createSeedState() {
         name: 'Мобильное приложение',
         updatedAt: '10 мин назад',
         connections: [
-          { from: 'area-userflow', to: 'area-payment', label: 'решение' },
-          { from: 'area-userflow', to: 'area-onboarding', label: 'контекст' },
+          { from: 'area-userflow', to: 'area-payment', label: 'контекст' },
+          { from: 'area-userflow', to: 'area-onboarding', label: 'итог' },
+        ],
+        projectMessages: [
+          {
+            id: 'pm-init-1',
+            author: 'Claude',
+            isAi: true,
+            text: 'Режим общего чата проекта: сейчас ни одна задача не выделена. Могу собрать статус по всем 3 областям («Проработка userflow», «Прототип оплаты», «Гипотеза · онбординг») или составить общий план.',
+          },
         ],
         areas: [
           {
@@ -132,18 +143,26 @@ export function createSeedState() {
             title: 'Проработка userflow',
             x: 12,
             y: 38,
-            width: 440,
-            height: 392,
+            width: 428,
+            height: 416,
             participantsCount: 3,
             agentsCount: 2,
+            messages: [],
             cards: [
               {
                 id: 'card-tz-login',
                 type: 'note',
                 kicker: 'ЗАМЕТКА',
                 title: 'ТЗ на вход',
-                content:
-                  'Цель: снизить отвал на первом экране регистрации с 34% до <18%.\n• Поддержать быстрый вход по почте и одноразовому коду (60 сек на повторную отправку).\n• Не завязываться на push-уведомления на этапе онбординга.\n• Сохранить единый экран для новых и действующих пользователей.',
+                highlight: 'blue',
+                badge: 'Утверждено',
+                blocks: [
+                  { id: 'b1', type: 'h1', text: 'ТЗ на вход по почте' },
+                  { id: 'b2', type: 'bullet', text: 'Снизить отвал на 1-м экране с 34% до <18%' },
+                  { id: 'b3', type: 'bullet', text: 'Быстрый вход по email + OTP (повтор через 60 с)' },
+                  { id: 'b4', type: 'divider', text: '' },
+                  { id: 'b5', type: 'text', text: 'Пуши не используем: низкая доставляемость.' },
+                ],
                 includedInContext: true,
               },
               {
@@ -153,6 +172,10 @@ export function createSeedState() {
                 title: 'Варианты входа',
                 userSnippet: 'Сравни вход по пушам и почте',
                 aiSnippet: 'У почты меньше отказов на шаге 2',
+                messages: [
+                  { id: 'cv1', author: 'Вы', isAi: false, text: 'Сравни вход по пушам и почте для нового пользователя.' },
+                  { id: 'cv2', author: 'Claude', isAi: true, text: 'У входа по почте с одноразовым кодом меньше отказов на шаге 2, так как пуши у части пользователей отключены на уровне ОС.' },
+                ],
                 includedInContext: false,
               },
               {
@@ -161,6 +184,7 @@ export function createSeedState() {
                 kicker: 'ФАЙЛ',
                 title: 'Макет.fig',
                 fileKind: 'figma',
+                fileSize: '4.2 МБ',
                 content: '3 экрана: ввод email, ввод OTP-кода, состояние ошибки и таймер повторной отправки.',
                 includedInContext: true,
               },
@@ -175,55 +199,30 @@ export function createSeedState() {
                 includedInContext: true,
               },
               {
-                id: 'card-decision-login',
-                type: 'decision',
-                kicker: 'РЕШЕНИЕ',
-                title: 'Решение',
-                content: 'Выбрали вход по почте: пуши доходят не до всех пользователей',
+                id: 'card-mcp-result',
+                type: 'mcp',
+                kicker: 'MCP · CLAUDE DESKTOP',
+                title: 'Итог проверки auth-flow',
+                highlight: 'final',
+                badge: 'через MCP',
+                span: 2,
+                sourcesRead: ['ТЗ на вход', 'Макет.fig', 'auth-flow'],
+                content: 'Внешний агент проверил ветку auth-flow по ТЗ: добавил валидацию таймера 60 с и обработку истёкшего OTP-кода.',
+                timestamp: '16:40',
                 includedInContext: true,
-              },
-            ],
-            messages: [
-              {
-                id: 'm1',
-                author: 'Дизайнер',
-                isAi: false,
-                text: 'Какой вход выбрали и почему?',
-              },
-              {
-                id: 'm2',
-                author: 'Claude',
-                isAi: true,
-                text: 'Вход по почте. Пуши проверили в прошлом спринте: они доходят не до всех. Причина сохранена в решении области.',
-              },
-              {
-                id: 'm3',
-                author: 'Разработчик',
-                isAi: false,
-                text: 'Собери чек-лист для auth-flow',
-              },
-              {
-                id: 'm4',
-                author: 'Claude',
-                isAi: true,
-                text: 'По ТЗ и макету:',
-                checklist: [
-                  { id: 'c1', label: 'Ввод почты и отправка кода', done: false },
-                  { id: 'c2', label: 'Проверка кода и ошибки', done: false },
-                  { id: 'c3', label: 'Повторная отправка через 60 с', done: false },
-                ],
               },
             ],
           },
           {
             id: 'area-payment',
             title: 'Прототип оплаты',
-            x: 504,
+            x: 492,
             y: 38,
-            width: 342,
-            height: 224,
+            width: 326,
+            height: 256,
             participantsCount: 2,
             agentsCount: 1,
+            messages: [],
             cards: [
               {
                 id: 'card-chat-tariffs',
@@ -232,6 +231,10 @@ export function createSeedState() {
                 title: 'Тарифы',
                 userSnippet: 'Сетка тарифов?',
                 aiSnippet: 'За место + контур',
+                messages: [
+                  { id: 'ct1', author: 'Вы', isAi: false, text: 'Какую сетку тарифов лучше показать команде?' },
+                  { id: 'ct2', author: 'ChatGPT', isAi: true, text: 'Базовый тариф за место (3–10 участников) + корпоративный контур для ИБ.' },
+                ],
                 includedInContext: true,
               },
               {
@@ -240,6 +243,7 @@ export function createSeedState() {
                 kicker: 'ФАЙЛ',
                 title: 'Опрос.pdf',
                 fileKind: 'doc',
+                fileSize: '840 КБ',
                 content: 'Опрос 18 продактов по оплате.',
                 includedInContext: true,
               },
@@ -248,34 +252,25 @@ export function createSeedState() {
                 type: 'note',
                 kicker: 'ЗАМЕТКА',
                 title: 'Экран оплаты в два шага',
-                content: 'Шаг 1: выбор мест. Шаг 2: карта или счёт для юрлица.',
+                span: 2,
+                blocks: [
+                  { id: 'np1', type: 'h2', text: 'Экран оплаты в два шага' },
+                  { id: 'np2', type: 'text', text: 'Шаг 1: выбор числа мест. Шаг 2: оплата картой или счёт для юрлица.' },
+                ],
                 includedInContext: true,
-              },
-            ],
-            messages: [
-              {
-                id: 'pm1',
-                author: 'Продакт',
-                isAi: false,
-                text: 'На основе Опрос.pdf предложи структуру экрана оплаты в два шага.',
-              },
-              {
-                id: 'pm2',
-                author: 'ChatGPT',
-                isAi: true,
-                text: 'На первом шаге лучше оставить калькулятор мест (команды от 3 до 10 человек), а на втором дать выбор между картой и счётом для юрлица.',
               },
             ],
           },
           {
             id: 'area-onboarding',
             title: 'Гипотеза · онбординг',
-            x: 504,
-            y: 346,
-            width: 342,
-            height: 208,
+            x: 492,
+            y: 432,
+            width: 326,
+            height: 210,
             participantsCount: 2,
             agentsCount: 1,
+            messages: [],
             cards: [
               {
                 id: 'card-corp-model',
@@ -285,15 +280,8 @@ export function createSeedState() {
                 userSnippet: 'Сводка по прошлым онбордингам',
                 aiSnippet: 'Готово: 3 узких места в передаче контекста',
                 span: 2,
+                messages: [],
                 includedInContext: true,
-              },
-            ],
-            messages: [
-              {
-                id: 'om1',
-                author: 'Корпоративная модель',
-                isAi: true,
-                text: 'Область создана. Перетащите сюда файл, ссылку или откройте запрос к корпоративной модели — история диалога сохранится в контексте гипотезы.',
               },
             ],
           },
@@ -303,46 +291,33 @@ export function createSeedState() {
         id: 'proj-b2b',
         name: 'Аналитика B2B-воронки',
         updatedAt: 'вчера',
+        connections: [],
+        projectMessages: [],
         areas: [
           {
             id: 'area-b2b-1',
             title: 'Дашборд удержания',
-            x: 40,
-            y: 48,
-            width: 540,
-            height: 360,
+            x: 32,
+            y: 44,
+            width: 500,
+            height: 320,
             participantsCount: 3,
             agentsCount: 2,
+            messages: [],
             cards: [
               {
                 id: 'b2b-c1',
                 type: 'note',
                 kicker: 'ЗАМЕТКА',
                 title: 'Уточнение метрики от бизнеса',
-                content: 'Бизнесу нужен не общий MAU, а доля команд, передавших хотя бы 3 задачи через MCP за неделю.',
+                highlight: 'final',
+                badge: 'Итоговый материал',
+                span: 2,
+                blocks: [
+                  { id: 'bb1', type: 'h1', text: 'Определение активной команды' },
+                  { id: 'bb2', type: 'text', text: 'Считаем когорты по командным пространствам: 2+ участника и >= 3 обращений через MCP за неделю.' },
+                ],
                 includedInContext: true,
-              },
-              {
-                id: 'b2b-c2',
-                type: 'decision',
-                kicker: 'РЕШЕНИЕ',
-                title: 'Решение',
-                content: 'Считаем когорты по командным пространствам, а не по одиночным пользователям.',
-                includedInContext: true,
-              },
-            ],
-            messages: [
-              {
-                id: 'bm1',
-                author: 'Аналитик',
-                isAi: false,
-                text: 'Зафиксируй определение активной команды для дашборда.',
-              },
-              {
-                id: 'bm2',
-                author: 'Claude',
-                isAi: true,
-                text: 'Зафиксировано: активная команда — пространство с 2+ участниками и >= 3 обращениями к области за 7 дней.',
               },
             ],
           },
@@ -352,16 +327,19 @@ export function createSeedState() {
         id: 'proj-consulting',
         name: 'Консалтинг · клиентский отчёт',
         updatedAt: '3 дня назад',
+        connections: [],
+        projectMessages: [],
         areas: [
           {
             id: 'area-cons-1',
             title: 'Сводка выводов по рынку',
-            x: 40,
-            y: 48,
-            width: 540,
-            height: 340,
+            x: 32,
+            y: 44,
+            width: 500,
+            height: 320,
             participantsCount: 4,
             agentsCount: 2,
+            messages: [],
             cards: [
               {
                 id: 'cons-c1',
@@ -369,6 +347,7 @@ export function createSeedState() {
                 kicker: 'ФАЙЛ',
                 title: 'Интервью_сегмент_МСП.docx',
                 fileKind: 'doc',
+                fileSize: '1.1 МБ',
                 content: '12 расшифровок интервью руководителей продуктовых команд.',
                 includedInContext: true,
               },
@@ -377,11 +356,13 @@ export function createSeedState() {
                 type: 'note',
                 kicker: 'ЗАМЕТКА',
                 title: 'Риски вывода',
-                content: 'Без привязки к источникам клиент оспаривает расчёт экономии часов — все цифры даём со ссылкой на интервью.',
+                blocks: [
+                  { id: 'cc1', type: 'h2', text: 'Проверка источников' },
+                  { id: 'cc2', type: 'text', text: 'Все цифры экономии часов даём со ссылкой на конкретное интервью.' },
+                ],
                 includedInContext: true,
               },
             ],
-            messages: [],
           },
         ],
       },
