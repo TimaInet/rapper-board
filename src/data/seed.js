@@ -1,4 +1,4 @@
-export const STORAGE_KEY = 'rapper-board-state-v11';
+export const STORAGE_KEY = 'rapper-board-state-v12';
 
 export function createSeedState() {
   return {
@@ -13,6 +13,8 @@ export function createSeedState() {
     selectedModel: 'Claude',
     tool: 'select', // 'select' | 'hand'
     showCursors: false,
+    aiBurstCardIds: [],
+    hasAiSessionGlow: false,
     showConnectors: true,
     isAiThinking: false,
     toast: null,
