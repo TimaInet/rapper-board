@@ -13,7 +13,7 @@ import {
   toggleCardInContext,
   toggleChecklistItem,
 } from '../state/store.js';
-import { escapeHtml, ICONS } from '../utils/dom.js';
+import { escapeHtml, ICONS, renderAuroraFx } from '../utils/dom.js';
 
 export function renderChatPanel() {
   const state = getState();
@@ -122,6 +122,7 @@ export function renderChatPanel() {
   const thinkingHtml = state.isAiThinking
     ? `
       <div class="thinking-pill">
+        ${renderAuroraFx()}
         <span class="pulse-dot" style="background:#ffffff;box-shadow:0 0 10px #ffffff"></span>
         <span>${escapeHtml(state.selectedModel)} анализирует контекст...</span>
       </div>

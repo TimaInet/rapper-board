@@ -9,7 +9,7 @@ import {
   setView,
   toggleCursors,
 } from '../state/store.js';
-import { escapeHtml, ICONS, pluralRu } from '../utils/dom.js';
+import { escapeHtml, ICONS, pluralRu, renderAuroraFx } from '../utils/dom.js';
 
 export function renderTopBar() {
   const state = getState();
@@ -71,10 +71,11 @@ export function renderTopBar() {
           <button
             class="ai-presence-pill ${isBoardAiLive(state) ? 'is-live' : ''}"
             data-action="toggle-ai-presence"
-            title="Переключить присутствие ИИ и градиенты на доске"
+            title="Переключить живые курсоры ИИ на доске"
           >
+            ${isBoardAiLive(state) ? renderAuroraFx() : ''}
             <span class="pulse-dot"></span>
-            <span>${isBoardAiLive(state) ? 'ИИ активен' : 'ИИ · тишина'}</span>
+            <span>${state.showCursors ? 'Курсоры ИИ · вкл' : isBoardAiLive(state) ? 'ИИ активен' : 'ИИ · тишина'}</span>
           </button>
           <div class="avatar-stack">${avatarsHtml}</div>
           <button class="topbar-btn" data-action="open-agents" title="Подключённые ИИ-агенты и MCP">

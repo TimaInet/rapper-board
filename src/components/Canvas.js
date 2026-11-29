@@ -27,7 +27,7 @@ import {
   updateNoteBlocks,
   wrapSelectedLooseIntoFrame,
 } from '../state/store.js';
-import { escapeHtml, getFileMetaBadge, ICONS, pluralRu, uid } from '../utils/dom.js';
+import { escapeHtml, getFileMetaBadge, ICONS, pluralRu, renderAuroraFx, uid } from '../utils/dom.js';
 
 function renderNoteBlocks(card) {
   const blocks =
@@ -76,11 +76,11 @@ function renderCardBody(card) {
     const snippet = card.aiSnippet || card.userSnippet || 'Нажмите, чтобы продолжить диалог...';
     return `
       <div class="chat-card-compact" data-open-chat="${escapeHtml(card.id)}">
-        <div class="chat-card-top">
-          <span class="chat-card-title">${escapeHtml(card.title)}</span>
-          <span class="chat-count-pill">${count} сообщ.</span>
-        </div>
+        <div class="chat-card-title" title="${escapeHtml(card.title)}">${escapeHtml(card.title)}</div>
         <div class="chat-card-snippet">${escapeHtml(snippet)}</div>
+        <div class="chat-card-footer">
+          <span class="chat-count-pill">${pluralRu(count, ['сообщение', 'сообщения', 'сообщений'])}</span>
+        </div>
       </div>
     `;
   }
@@ -146,13 +146,12 @@ function renderCardElement(card, areaId, state) {
   const isSelected = state.selectedCardIds.includes(card.id);
   const isSyncedChat = state.activeChatCardId === card.id;
   const aiAlive = isCardAiAlive(card, state);
+  const isChatGpt = (card.kicker || '').toUpperCase().includes('CHATGPT');
   const classes = ['board-card', `card-type-${card.type}`];
   if (isSelected || isSyncedChat) classes.push('card-selected');
   if (aiAlive) {
     classes.push('ai-alive');
-    if ((card.kicker || '').toUpperCase().includes('CHATGPT')) {
-      classes.push('ai-variant-chatgpt');
-    }
+    if (isChatGpt) classes.push('ai-variant-chatgpt');
   }
   if (card.highlight === 'final') classes.push('highlight-final');
   else if (card.highlight === 'blue') classes.push('highlight-blue');
@@ -171,6 +170,7 @@ function renderCardElement(card, areaId, state) {
       data-parent-area="${escapeHtml(areaId || '')}"
       style="${style}"
     >
+      ${aiAlive ? renderAuroraFx(isChatGpt ? 'chatgpt' : '') : ''}
       <div class="card-drag-bar" data-card-drag="${escapeHtml(card.id)}">
         <span class="kicker-left">
           <span class="kicker-dot ${escapeHtml(card.type)}"></span>
@@ -318,6 +318,90 @@ function updateLiveConnectorsInDom(stage, page) {
   });
 }
 
+function collectAiEmitters(page, state, override = {}) {
+  const emitters = [];
+  const pushCard = (card, baseX, baseY) => {
+    if (!isCardAiAlive(card, state)) return;
+    const pos = override.cards?.[card.id];
+    const wx = pos ? pos.x : baseX + card.x;
+    const wy = pos ? pos.y : baseY + card.y;
+    const isChatGpt = (card.kicker || '').toUpperCase().includes('CHATGPT');
+    emitters.push({
+      id: card.id,
+      cx: wx + card.width / 2,
+      cy: wy + card.height / 2,
+      rx: Math.max(190, card.width * 0.72 + 145),
+      ry: Math.max(175, card.height * 0.78 + 135),
+      variant: isChatGpt ? 'is-chatgpt' : '',
+    });
+  };
+
+  page.looseCards.forEach((c) => pushCard(c, 0, 0));
+  page.areas.forEach((area) => {
+    const areaOverride = override.areas?.[area.id];
+    const ax = areaOverride ? areaOverride.x : area.x;
+    const ay = areaOverride ? areaOverride.y : area.y;
+    area.cards.forEach((c) => pushCard(c, ax, ay));
+  });
+  return emitters;
+}
+
+function renderPlateauLightSpills(page, state) {
+  const emitters = collectAiEmitters(page, state);
+  return `
+    <div class="ai-plateau-spill-layer" id="plateau-spill-layer">
+      ${emitters
+        .map(
+          (em) => `
+        <div
+          class="plateau-spill ${em.variant}"
+          data-emitter-for="${escapeHtml(em.id)}"
+          style="left:${Math.round(em.cx)}px;top:${Math.round(em.cy)}px;width:${Math.round(em.rx * 2.05)}px;height:${Math.round(em.ry * 2.05)}px;"
+        ></div>
+      `
+        )
+        .join('')}
+    </div>
+  `;
+}
+
+function syncPlateauLighting(viewportEl, stageEl, page, state, vp, override = {}) {
+  const emitters = collectAiEmitters(page, state, override);
+  emitters.forEach((em) => {
+    const spillEl = stageEl.querySelector(`[data-emitter-for="${em.id}"]`);
+    if (spillEl) {
+      spillEl.style.left = `${Math.round(em.cx)}px`;
+      spillEl.style.top = `${Math.round(em.cy)}px`;
+    }
+  });
+
+  const litDotsEl = viewportEl.querySelector('#canvas-dots-lit');
+  if (!litDotsEl) return;
+
+  const step = +(24 * vp.zoom).toFixed(2);
+  const bx = +vp.x.toFixed(2);
+  const by = +vp.y.toFixed(2);
+  litDotsEl.style.backgroundSize = `${step}px ${step}px`;
+  litDotsEl.style.backgroundPosition = `${bx}px ${by}px`;
+
+  if (!emitters.length) {
+    litDotsEl.style.maskImage = 'none';
+    litDotsEl.style.webkitMaskImage = 'none';
+    return;
+  }
+
+  const cones = emitters.map((em) => {
+    const sx = +(vp.x + em.cx * vp.zoom).toFixed(1);
+    const sy = +(vp.y + em.cy * vp.zoom).toFixed(1);
+    const rx = +(em.rx * vp.zoom).toFixed(1);
+    const ry = +(em.ry * vp.zoom).toFixed(1);
+    return `radial-gradient(ellipse ${rx}px ${ry}px at ${sx}px ${sy}px, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.5) 45%, rgba(0, 0, 0, 0) 100%)`;
+  });
+  const maskVal = cones.join(', ');
+  litDotsEl.style.maskImage = maskVal;
+  litDotsEl.style.webkitMaskImage = maskVal;
+}
+
 function renderCursors(page) {
   const first = page.areas[0];
   const second = page.areas[1];
@@ -330,19 +414,19 @@ function renderCursors(page) {
   `;
 
   return `
-    <div class="live-cursor" style="left:${first.x + first.width - 18}px;top:${first.y - 12}px;">
+    <div class="live-cursor" style="left:${first.x + first.width + 10}px;top:${first.y + 150}px;">
       <div class="live-cursor-inner">
         ${cursorSvg}
-        <span class="cursor-tag ai">✦ Claude · читает контекст</span>
+        <span class="cursor-tag ai">${renderAuroraFx()}<span>✦ Claude · читает контекст</span></span>
       </div>
     </div>
     ${
       second
         ? `
-      <div class="live-cursor" style="left:${second.x + 22}px;top:${second.y + second.height + 10}px;">
+      <div class="live-cursor" style="left:${second.x + 28}px;top:${second.y + second.height + 10}px;">
         <div class="live-cursor-inner" style="animation-delay:-2.2s;">
           ${cursorSvg}
-          <span class="cursor-tag ai-secondary">✦ ChatGPT · тарифы</span>
+          <span class="cursor-tag ai-secondary">${renderAuroraFx('chatgpt')}<span>✦ ChatGPT · тарифы</span></span>
         </div>
       </div>
     `
@@ -356,18 +440,19 @@ function getGridStyle(vp) {
   const bx = +vp.x.toFixed(2);
   const by = +vp.y.toFixed(2);
   return {
-    bgSize: `100% 100%, 100% 100%, ${step}px ${step}px`,
-    bgPos: `0 0, 0 0, ${bx}px ${by}px`,
+    bgSize: `${step}px ${step}px`,
+    bgPos: `${bx}px ${by}px`,
     transform: `translate(${bx}px, ${by}px) scale(${vp.zoom})`,
   };
 }
 
-function applyViewportTransform(viewportEl, stageEl, vp, zoomLabelEl) {
+function applyViewportTransform(viewportEl, stageEl, vp, zoomLabelEl, page, state) {
   const style = getGridStyle(vp);
   stageEl.style.transform = style.transform;
   viewportEl.style.backgroundSize = style.bgSize;
   viewportEl.style.backgroundPosition = style.bgPos;
   if (zoomLabelEl) zoomLabelEl.textContent = `${Math.round(vp.zoom * 100)}%`;
+  if (page && state) syncPlateauLighting(viewportEl, stageEl, page, state, vp);
 }
 
 export function renderCanvas() {
@@ -413,6 +498,7 @@ export function renderCanvas() {
       style="background-size: ${gridStyle.bgSize}; background-position: ${gridStyle.bgPos};"
     >
       <input type="file" id="native-file-input" multiple hidden />
+      <div class="canvas-dots-lit" id="canvas-dots-lit"></div>
       ${selectionBarHtml}
 
       <div
@@ -420,6 +506,7 @@ export function renderCanvas() {
         id="canvas-stage"
         style="transform: ${gridStyle.transform};"
       >
+        ${renderPlateauLightSpills(page, state)}
         ${state.showConnectors ? renderConnectors(page) : ''}
         ${page.areas.map((area) => renderFrame(area, activeArea?.id === area.id, state)).join('')}
         ${page.looseCards.map((card) => renderCardElement(card, null, state)).join('')}
@@ -461,7 +548,7 @@ export function renderCanvas() {
         <button class="tool-btn ${state.showConnectors ? 'active' : ''}" data-action="toggle-connectors" title="Связи между задачами">
           ${ICONS.connect}
         </button>
-        <button class="tool-btn ai-spark ${state.showCursors ? 'active' : ''}" data-action="toggle-cursors" title="Показать/скрыть ИИ и градиенты на доске">
+        <button class="tool-btn ai-spark ${state.showCursors ? 'active' : ''}" data-action="toggle-cursors" title="Показать/скрыть курсоры ИИ на доске">
           ${ICONS.spark}
         </button>
       </div>
@@ -809,6 +896,7 @@ export function bindCanvasEvents(root) {
   });
 
   const zoomLabel = viewport.querySelector('.zoom-value');
+  syncPlateauLighting(viewport, stage, getActivePage(), getState(), getState().viewport);
 
   viewport.addEventListener(
     'wheel',
@@ -826,13 +914,13 @@ export function bindCanvasEvents(root) {
         const nextY = cy - (cy - vp.y) * scaleChange;
         const nextVp = { x: nextX, y: nextY, zoom: nextZoom };
         setViewport(nextVp, { silent: true });
-        applyViewportTransform(viewport, stage, nextVp, zoomLabel);
+        applyViewportTransform(viewport, stage, nextVp, zoomLabel, getActivePage(), getState());
       } else {
         const nextX = vp.x - e.deltaX;
         const nextY = vp.y - e.deltaY;
         const nextVp = { ...vp, x: nextX, y: nextY };
         setViewport({ x: nextX, y: nextY }, { silent: true });
-        applyViewportTransform(viewport, stage, nextVp, zoomLabel);
+        applyViewportTransform(viewport, stage, nextVp, zoomLabel, getActivePage(), getState());
       }
     },
     { passive: false }
@@ -911,6 +999,9 @@ export function bindCanvasEvents(root) {
         currentWorldY = origWorldY + dy;
         cardEl.style.left = `${Math.round(currentWorldX)}px`;
         cardEl.style.top = `${Math.round(currentWorldY)}px`;
+        syncPlateauLighting(viewport, stage, page, getState(), getState().viewport, {
+          cards: { [cardId]: { x: currentWorldX, y: currentWorldY } },
+        });
 
         const centerX = currentWorldX + loc.card.width / 2;
         const centerY = currentWorldY + loc.card.height / 2;
@@ -1038,7 +1129,11 @@ export function bindCanvasEvents(root) {
         frameEl.style.left = `${nextX}px`;
         frameEl.style.top = `${nextY}px`;
         updateAreaGeometry(areaId, { x: nextX, y: nextY }, { persistOnly: true });
-        updateLiveConnectorsInDom(stage, getActivePage());
+        const pg = getActivePage();
+        updateLiveConnectorsInDom(stage, pg);
+        syncPlateauLighting(viewport, stage, pg, getState(), getState().viewport, {
+          areas: { [areaId]: { x: nextX, y: nextY } },
+        });
       };
 
       const onUp = () => {
@@ -1079,7 +1174,7 @@ export function bindCanvasEvents(root) {
         const nextX = orig.x + (ev.clientX - startX);
         const nextY = orig.y + (ev.clientY - startY);
         const nextVp = { ...orig, x: nextX, y: nextY };
-        applyViewportTransform(viewport, stage, nextVp, zoomLabel);
+        applyViewportTransform(viewport, stage, nextVp, zoomLabel, getActivePage(), getState());
         setViewport({ x: nextX, y: nextY }, { silent: true });
       };
 
