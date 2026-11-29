@@ -1,5 +1,5 @@
-import { createProject, getState, resetDemo, selectProject, setView } from '../state/store.js';
-import { escapeHtml, ICONS, pluralRu } from '../utils/dom.js';
+import { createProjectInstant, getState, openProjectTab, resetDemo } from '../state/store.js';
+import { escapeHtml, pluralRu } from '../utils/dom.js';
 
 export function renderProjectsView() {
   const state = getState();
@@ -9,35 +9,25 @@ export function renderProjectsView() {
       <div class="hub-container">
         <section class="hub-hero">
           <div>
-            <div class="hub-kicker">[ ВСЕ ПРОЕКТЫ КОМАНДЫ · КАК ФАЙЛЫ В FIGMA ]</div>
+            <div class="hub-kicker">[ РАБОЧИЕ ПРОСТРАНСТВА КОМАНДЫ ]</div>
             <h1 class="hub-title">ОДНА ДОСКА <span>ДЛЯ КОМАНДЫ И ИИ</span></h1>
             <p class="hub-subtitle">
-              У каждого проекта своя доска-пространство: рабочие области с заметками, чатами, файлами,
-              ветками Git и подтверждёнными решениями доступны коллегам и внешним агентам по MCP.
+              Создавайте доску под каждый проект: собирайте заметки, файлы, ветки Git, диалоги с нейросетями
+              и результаты внешних агентов через MCP в одном пространстве.
             </p>
           </div>
           <div class="hub-controls">
-            <button class="btn-secondary" data-action="back-to-board">Вернуться к доске</button>
             <button class="btn-secondary" data-action="hub-reset-demo">Сбросить демо</button>
+            <button class="btn-primary" data-action="hub-instant-new">+ Новый проект</button>
           </div>
         </section>
-
-        <form id="hub-new-project-form" style="display:flex;gap:10px;">
-          <input
-            class="field-input"
-            id="hub-new-project-name"
-            placeholder="Название нового проекта (например: Редизайн личного кабинета)..."
-            style="max-width:440px;"
-          />
-          <button type="submit" class="btn-primary">+ Новая доска проекта</button>
-        </form>
 
         <section class="projects-grid">
           ${state.projects
             .map((p) => {
-              const isActive = p.id === state.activeProjectId;
+              const isOpen = state.openTabIds.includes(p.id);
               return `
-                <button class="project-tile ${isActive ? 'active' : ''}" data-hub-select="${escapeHtml(p.id)}">
+                <button class="project-tile ${isOpen ? 'active' : ''}" data-hub-select="${escapeHtml(p.id)}">
                   <div class="project-preview">
                     ${p.areas
                       .slice(0, 2)
@@ -47,7 +37,7 @@ export function renderProjectsView() {
                         <div class="mini-box ${idx === 0 ? 'accent' : ''}"></div>
                         <div class="mini-box"></div>
                         <div class="mini-box"></div>
-                        <div class="mini-box ${area.cards.some((c) => c.type === 'decision') ? 'accent' : ''}"></div>
+                        <div class="mini-box ${area.cards.some((c) => c.highlight) ? 'accent' : ''}"></div>
                       </div>
                     `
                       )
@@ -72,20 +62,14 @@ export function renderProjectsView() {
 
 export function bindProjectsViewEvents(root) {
   root.querySelectorAll('[data-hub-select]').forEach((btn) => {
-    btn.addEventListener('click', () => selectProject(btn.dataset.hubSelect));
-  });
-
-  root.querySelector('[data-action="back-to-board"]')?.addEventListener('click', () => {
-    setView('board');
+    btn.addEventListener('click', () => openProjectTab(btn.dataset.hubSelect));
   });
 
   root.querySelector('[data-action="hub-reset-demo"]')?.addEventListener('click', () => {
     resetDemo();
   });
 
-  root.querySelector('#hub-new-project-form')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const val = root.querySelector('#hub-new-project-name')?.value || '';
-    createProject(val);
+  root.querySelector('[data-action="hub-instant-new"]')?.addEventListener('click', () => {
+    createProjectInstant();
   });
 }

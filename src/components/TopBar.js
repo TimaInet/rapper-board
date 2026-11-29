@@ -1,9 +1,34 @@
-import { getActiveProject, getState, setModal, setView } from '../state/store.js';
+import {
+  closeProjectTab,
+  createProjectInstant,
+  getState,
+  openProjectTab,
+  renameProject,
+  setModal,
+  setView,
+} from '../state/store.js';
 import { escapeHtml, ICONS, pluralRu } from '../utils/dom.js';
 
 export function renderTopBar() {
   const state = getState();
-  const project = getActiveProject(state);
+  const isBoard = state.view === 'board';
+
+  const openTabsHtml = state.openTabIds
+    .map((pid) => {
+      const proj = state.projects.find((p) => p.id === pid);
+      if (!proj) return '';
+      const isActive = isBoard && state.activeProjectId === proj.id;
+      return `
+        <div class="project-tab ${isActive ? 'active' : ''}" data-tab-project="${escapeHtml(proj.id)}" title="Двойной клик для переименования">
+          <span class="tab-icon">${ICONS.frame}</span>
+          <span class="tab-label" data-tab-label="${escapeHtml(proj.id)}">${escapeHtml(proj.name)}</span>
+          <button class="tab-close" data-close-tab="${escapeHtml(proj.id)}" title="Закрыть вкладку">
+            ${ICONS.close}
+          </button>
+        </div>
+      `;
+    })
+    .join('');
 
   const avatarsHtml = state.team
     .map(
@@ -15,56 +40,103 @@ export function renderTopBar() {
   return `
     <header class="topbar">
       <div class="topbar-left">
-        <button class="brand-pill" data-action="go-projects" title="Все доски команды">
+        <button class="brand-pill" data-action="go-projects" title="Все проекты">
           ${ICONS.rapperSwirl}
           <span>rapper</span>
         </button>
 
-        <nav class="breadcrumbs" aria-label="Навигация">
-          <button class="breadcrumb-link ${state.view === 'projects' ? 'active' : ''}" data-action="go-projects">
-            ${ICONS.grid}
-            <span>Проекты</span>
+        <div class="tab-strip" role="tablist" aria-label="Вкладки проектов">
+          <button
+            class="project-tab ${!isBoard ? 'active' : ''}"
+            role="tab"
+            aria-selected="${!isBoard}"
+            data-action="go-projects"
+          >
+            <span class="tab-icon">${ICONS.grid}</span>
+            <span>Все проекты</span>
           </button>
-          ${
-            state.view === 'board'
-              ? `
-                <span class="breadcrumb-sep">/</span>
-                <span class="breadcrumb-current">${escapeHtml(project.name)}</span>
-              `
-              : ''
-          }
-        </nav>
-
-        <span class="mcp-live-tag" title="Статус MCP-подключения">
-          <span class="pulse-dot"></span>
-          <span>MCP · ${pluralRu(state.agents.length, ['агент', 'агента', 'агентов'])}</span>
-        </span>
+          ${openTabsHtml}
+          <button class="tab-add-btn" data-action="instant-new-project" title="Создать новый проект">
+            ${ICONS.plus}
+          </button>
+        </div>
       </div>
 
-      <div class="topbar-right">
-        <div class="avatar-stack">${avatarsHtml}</div>
-        <button class="topbar-btn" data-action="open-agents" title="Подключённые ИИ-агенты и MCP">
-          ${ICONS.plus}
-          <span>${pluralRu(state.agents.length, ['агент', 'агента', 'агентов'])}</span>
-        </button>
-        <button class="topbar-btn" data-action="open-history" title="История решений и запусков">
-          История
-        </button>
-        <button class="topbar-btn-primary" data-action="open-share">
-          Поделиться
-        </button>
-      </div>
+      ${
+        isBoard
+          ? `
+        <div class="topbar-right">
+          <span class="mcp-live-tag" title="Статус MCP-подключения">
+            <span class="pulse-dot"></span>
+            <span>MCP · ${pluralRu(state.agents.length, ['агент', 'агента', 'агентов'])}</span>
+          </span>
+          <div class="avatar-stack">${avatarsHtml}</div>
+          <button class="topbar-btn" data-action="open-agents" title="Подключённые ИИ-агенты и MCP">
+            ${ICONS.mcp}
+            <span>MCP</span>
+          </button>
+          <button class="topbar-btn" data-action="open-history" title="История решений и запусков">
+            История
+          </button>
+          <button class="topbar-btn-primary" data-action="open-share">
+            Поделиться
+          </button>
+        </div>
+      `
+          : `<div class="topbar-right"></div>`
+      }
     </header>
   `;
 }
 
 export function bindTopBarEvents(root) {
   root.querySelectorAll('[data-action="go-projects"]').forEach((el) => {
-    el.addEventListener('click', () => {
-      const next = getState().view === 'projects' ? 'board' : 'projects';
-      setView(next);
+    el.addEventListener('click', () => setView('projects'));
+  });
+
+  root.querySelector('[data-action="instant-new-project"]')?.addEventListener('click', () => {
+    createProjectInstant();
+  });
+
+  root.querySelectorAll('[data-tab-project]').forEach((tab) => {
+    tab.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close-tab]') || e.target.tagName === 'INPUT') return;
+      openProjectTab(tab.dataset.tabProject);
+    });
+
+    tab.addEventListener('dblclick', (e) => {
+      if (e.target.closest('[data-close-tab]')) return;
+      const pid = tab.dataset.tabProject;
+      const labelEl = tab.querySelector(`[data-tab-label="${pid}"]`);
+      if (!labelEl) return;
+      const current = labelEl.textContent || '';
+      const input = document.createElement('input');
+      input.className = 'tab-rename-input';
+      input.value = current;
+      labelEl.replaceWith(input);
+      input.focus();
+      input.select();
+
+      const commit = () => renameProject(pid, input.value || current);
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          commit();
+        } else if (ev.key === 'Escape') {
+          openProjectTab(pid);
+        }
+      });
     });
   });
+
+  root.querySelectorAll('[data-close-tab]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeProjectTab(btn.dataset.closeTab);
+    });
+  });
+
   root.querySelector('[data-action="open-agents"]')?.addEventListener('click', () => {
     setModal({ type: 'agents' });
   });
