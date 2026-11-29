@@ -67,24 +67,22 @@ export function getState() {
   return state;
 }
 
-export function isBoardAiLive(s = state) {
-  return Boolean(
-    s.showCursors ||
-      s.isAiThinking ||
-      s.activeChatCardId ||
-      s.hasAiSessionGlow ||
-      (s.aiBurstCardIds && s.aiBurstCardIds.length > 0)
-  );
+export function isCardAiAlive(card) {
+  return card.type === 'chat' || card.type === 'mcp';
 }
 
-export function isCardAiAlive(card, s = state) {
-  if (s.activeChatCardId === card.id) return true;
-  if (s.aiBurstCardIds && s.aiBurstCardIds.includes(card.id)) return true;
-  const isAiCard = card.type === 'chat' || card.type === 'mcp';
-  if (!isAiCard) return false;
-  if (s.showCursors) return true;
-  if (s.isAiThinking && card.includedInContext) return true;
-  return false;
+export function isBoardAiLive(s = state) {
+  const page = getActivePage(s);
+  const hasAiCard =
+    page.looseCards.some(isCardAiAlive) ||
+    page.areas.some((a) => a.cards.some(isCardAiAlive));
+  return Boolean(
+    hasAiCard ||
+      s.showCursors ||
+      s.isAiThinking ||
+      s.activeChatCardId ||
+      s.hasAiSessionGlow
+  );
 }
 
 export function getActiveProject(s = state) {
@@ -163,15 +161,8 @@ export function toggleCursors() {
   state = {
     ...state,
     showCursors: next,
-    ...(next
-      ? {}
-      : {
-          aiBurstCardIds: [],
-          activeChatCardId: null,
-          hasAiSessionGlow: false,
-        }),
   };
-  showToast(next ? 'ИИ появился на доске' : 'ИИ скрыт · тихий режим');
+  showToast(next ? 'Курсоры ИИ показаны на доске' : 'Курсоры ИИ скрыты');
 }
 
 export function toggleConnectors() {
