@@ -18,6 +18,16 @@ export function uid(prefix = 'id') {
 }
 
 /**
+ * Format file bytes into human-readable Russian string.
+ */
+export function formatBytes(bytes) {
+  if (!bytes && bytes !== 0) return '';
+  if (bytes < 1024) return `${bytes} Б`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} КБ`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
+}
+
+/**
  * Russian pluralization helper: pluralRu(3, ['область', 'области', 'областей'])
  */
 export function pluralRu(count, forms) {
@@ -30,7 +40,7 @@ export function pluralRu(count, forms) {
 }
 
 /**
- * Inline SVG icons and official Rapper swirl mark from Figma.
+ * Inline SVG icons and official Rapper swirl mark.
  */
 export const ICONS = {
   rapperSwirl: `
@@ -39,12 +49,22 @@ export const ICONS = {
     </svg>
   `,
   frame: `
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
       <rect x="2.5" y="2.5" width="11" height="11" rx="2"/>
     </svg>
   `,
+  chevronRight: `
+    <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7">
+      <path d="M6 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  `,
+  chevronDown: `
+    <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7">
+      <path d="M4 6l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  `,
   plus: `
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
       <path d="M8 3v10M3 8h10" stroke-linecap="round"/>
     </svg>
   `,
@@ -59,14 +79,25 @@ export const ICONS = {
     </svg>
   `,
   note: `
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
       <path d="M3 4.5h10M3 8h10M3 11.5h6.5" stroke-linecap="round"/>
     </svg>
   `,
   file: `
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
       <path d="M4.5 2.5h5l3 3v8a1 1 0 01-1 1h-7a1 1 0 01-1-1v-10a1 1 0 011-1z" stroke-linejoin="round"/>
       <path d="M9.5 2.5v3h3"/>
+    </svg>
+  `,
+  chat: `
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+      <path d="M3 3.5h10a1 1 0 011 1v6a1 1 0 01-1 1H6.5L3.5 14v-2.5H3a1 1 0 01-1-1v-6a1 1 0 011-1z" stroke-linejoin="round"/>
+    </svg>
+  `,
+  mcp: `
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+      <circle cx="8" cy="8" r="2.2"/>
+      <path d="M8 2.2v2.2M8 11.6v2.2M2.2 8h2.2M11.6 8h2.2" stroke-linecap="round"/>
     </svg>
   `,
   link: `
@@ -89,19 +120,13 @@ export const ICONS = {
       <path d="M5 5v6M5 9.5c0-2 6.5-1 6.5-2" stroke-linecap="round"/>
     </svg>
   `,
-  checkShield: `
-    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
-      <circle cx="8" cy="8" r="6"/>
-      <path d="M5.5 8.2l1.7 1.7 3.5-3.6" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-  `,
   send: `
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7">
       <path d="M8 12.5V3.5M4.5 7L8 3.5 11.5 7" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
   `,
   close: `
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
       <path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round"/>
     </svg>
   `,
@@ -111,11 +136,16 @@ export const ICONS = {
     </svg>
   `,
   grid: `
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
       <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/>
       <rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/>
       <rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/>
       <rect x="9" y="9" width="4.5" height="4.5" rx="1"/>
+    </svg>
+  `,
+  trash: `
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+      <path d="M3 4.5h10M6 4.5V3h4v1.5M5 4.5v8.5h6V4.5" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
   `,
 };
