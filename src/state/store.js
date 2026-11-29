@@ -10,6 +10,9 @@ function loadInitialState() {
         return {
           ...createSeedState(),
           ...parsed,
+          activeChatCardId: null,
+          aiBurstCardIds: [],
+          hasAiSessionGlow: false,
           isAiThinking: false,
           toast: null,
           modal: null,
@@ -62,6 +65,26 @@ export function subscribe(fn) {
 
 export function getState() {
   return state;
+}
+
+export function isBoardAiLive(s = state) {
+  return Boolean(
+    s.showCursors ||
+      s.isAiThinking ||
+      s.activeChatCardId ||
+      s.hasAiSessionGlow ||
+      (s.aiBurstCardIds && s.aiBurstCardIds.length > 0)
+  );
+}
+
+export function isCardAiAlive(card, s = state) {
+  if (s.activeChatCardId === card.id) return true;
+  if (s.aiBurstCardIds && s.aiBurstCardIds.includes(card.id)) return true;
+  const isAiCard = card.type === 'chat' || card.type === 'mcp';
+  if (!isAiCard) return false;
+  if (s.showCursors) return true;
+  if (s.isAiThinking && card.includedInContext) return true;
+  return false;
 }
 
 export function getActiveProject(s = state) {
@@ -136,8 +159,19 @@ export function setTool(tool) {
 }
 
 export function toggleCursors() {
-  state = { ...state, showCursors: !state.showCursors };
-  notify();
+  const next = !state.showCursors;
+  state = {
+    ...state,
+    showCursors: next,
+    ...(next
+      ? {}
+      : {
+          aiBurstCardIds: [],
+          activeChatCardId: null,
+          hasAiSessionGlow: false,
+        }),
+  };
+  showToast(next ? 'ИИ появился на доске' : 'ИИ скрыт · тихий режим');
 }
 
 export function toggleConnectors() {
@@ -364,7 +398,14 @@ export function renamePage(pageId, newName) {
 /* Areas (Frames), Groups & Free Selection */
 export function selectArea(areaId, { center = false, cardId = null, additive = false } = {}) {
   if (areaId === null) {
-    state = { ...state, activeAreaId: null, selectedCardIds: [], activeChatCardId: null };
+    state = {
+      ...state,
+      activeAreaId: null,
+      selectedCardIds: [],
+      activeChatCardId: null,
+      aiBurstCardIds: [],
+      hasAiSessionGlow: false,
+    };
     notify();
     return;
   }
@@ -964,6 +1005,7 @@ export function startNewChat() {
   state = {
     ...state,
     activeChatCardId: null,
+    hasAiSessionGlow: false,
     projects: mapActivePage((pg) => {
       if (!area) return { ...pg, pageMessages: [] };
       return {
@@ -1023,6 +1065,8 @@ export function publishChatToBoard() {
     }),
     activeChatCardId: chatCard.id,
     selectedCardIds: [chatCard.id],
+    aiBurstCardIds: [...(state.aiBurstCardIds || []), chatCard.id],
+    hasAiSessionGlow: true,
     history: [
       {
         id: uid('hist'),
@@ -1086,6 +1130,8 @@ export function simulateMcpPush(areaId, clientName, summaryText) {
     })),
     activeAreaId: targetArea.id,
     selectedCardIds: [mcpCard.id],
+    aiBurstCardIds: [...(state.aiBurstCardIds || []), mcpCard.id],
+    hasAiSessionGlow: true,
     modal: null,
     history: [
       {
@@ -1269,6 +1315,14 @@ export function sendChatMessage(rawText) {
     state = {
       ...state,
       isAiThinking: false,
+      hasAiSessionGlow: true,
+      ...(chatCardId
+        ? {
+            aiBurstCardIds: state.aiBurstCardIds?.includes(chatCardId)
+              ? state.aiBurstCardIds
+              : [...(state.aiBurstCardIds || []), chatCardId],
+          }
+        : {}),
       history: [
         {
           id: uid('hist'),
