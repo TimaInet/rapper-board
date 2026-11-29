@@ -8,6 +8,7 @@ import {
   addInstantNoteCard,
   createAreaInstant,
   getState,
+  groupSelectedCards,
   setModal,
   setTool,
   setViewport,
@@ -63,6 +64,12 @@ window.addEventListener('keydown', (e) => {
 
   if (isTyping || getState().view !== 'board') return;
 
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'g') {
+    e.preventDefault();
+    groupSelectedCards();
+    return;
+  }
+
   if (e.key.toLowerCase() === 'v') setTool('select');
   else if (e.key.toLowerCase() === 'h') setTool('hand');
   else if (e.key.toLowerCase() === 'f') createAreaInstant();
@@ -75,6 +82,6 @@ window.addEventListener('keydown', (e) => {
     }
   } else if ((e.metaKey || e.ctrlKey) && e.key === '0') {
     e.preventDefault();
-    setViewport({ x: 12, y: 36, zoom: 1 });
+    setViewport({ x: 20, y: 38, zoom: 1 });
   }
 });
