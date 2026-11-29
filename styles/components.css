@@ -250,12 +250,12 @@
 .connector-pill {
   position: absolute;
   transform: translate(-50%, -50%);
-  padding: 2px 8px;
+  padding: 1.5px 6px;
   border-radius: var(--radius-pill);
   background: #0e0f13;
   border: 1px solid var(--border-default);
   color: var(--text-secondary);
-  font-size: 9.5px;
+  font-size: 9px;
   font-family: var(--font-mono);
   pointer-events: none;
   white-space: nowrap;
@@ -374,50 +374,169 @@
   background: #121318;
 }
 
-/* AI ALIVE STATE: Luminous Genie Healthcare x Rapper Aurora Mesh + Film Grain */
-@keyframes auroraPulse {
-  0% {
-    background-position: 0% 0%, 100% 20%, 40% 100%, 0% 0%;
+/* World-Space Plateau Light Spills emitted directly from AI Cards ("светяшки") */
+.ai-plateau-spill-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes spillBreathe {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.92;
   }
   50% {
-    background-position: 22% 18%, 72% 45%, 65% 70%, 0% 0%;
+    transform: translate(-50%, -50%) scale(1.07);
+    opacity: 1;
   }
-  100% {
-    background-position: 0% 0%, 100% 20%, 40% 100%, 0% 0%;
-  }
+}
+
+.plateau-spill {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 68% 64% at 44% 46%, rgba(26, 230, 163, 0.22) 0%, rgba(26, 230, 163, 0) 64%),
+    radial-gradient(ellipse 84% 78% at 54% 52%, rgba(3, 113, 222, 0.28) 0%, rgba(3, 113, 222, 0.08) 45%, rgba(3, 113, 222, 0) 76%);
+  filter: blur(22px);
+  animation: spillBreathe 8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.plateau-spill.is-chatgpt {
+  background:
+    radial-gradient(ellipse 70% 66% at 46% 48%, rgba(0, 198, 255, 0.24) 0%, rgba(0, 198, 255, 0) 64%),
+    radial-gradient(ellipse 84% 78% at 55% 52%, rgba(88, 108, 255, 0.26) 0%, rgba(3, 113, 222, 0.08) 45%, rgba(3, 113, 222, 0) 76%);
+}
+
+/* Flowing Liquid Aurora Shader Layer (GPU 60fps Orbiting Blobs + Film Grain) */
+@keyframes auroraOrbitA {
+  0%, 100% { transform: translate3d(-12%, -16%, 0) scale(1); }
+  33% { transform: translate3d(26%, 14%, 0) scale(1.14); }
+  66% { transform: translate3d(-4%, 28%, 0) scale(0.95); }
+}
+
+@keyframes auroraOrbitB {
+  0%, 100% { transform: translate3d(18%, 8%, 0) scale(1.05); }
+  40% { transform: translate3d(-18%, 22%, 0) scale(0.92); }
+  75% { transform: translate3d(8%, -18%, 0) scale(1.16); }
+}
+
+@keyframes auroraOrbitC {
+  0%, 100% { transform: translate3d(24%, 28%, 0) scale(1); }
+  50% { transform: translate3d(-22%, -14%, 0) scale(1.18); }
+}
+
+@keyframes auroraSheenDrift {
+  0%, 100% { transform: translate3d(-35%, -10%, 0) rotate(18deg); opacity: 0.4; }
+  50% { transform: translate3d(35%, 10%, 0) rotate(18deg); opacity: 0.72; }
+}
+
+.ai-aurora-fx {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  background: #071949;
+  z-index: 0 !important;
+}
+
+.ai-aurora-fx.chatgpt {
+  background: #0b164a;
+}
+
+.aurora-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(26px);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.aurora-blob.blob-a {
+  width: 92%;
+  height: 92%;
+  top: -18%;
+  left: -14%;
+  background: radial-gradient(circle, rgba(26, 240, 170, 0.92) 0%, rgba(26, 240, 170, 0) 70%);
+  animation: auroraOrbitA 9s ease-in-out infinite;
+}
+
+.aurora-blob.blob-b {
+  width: 105%;
+  height: 105%;
+  top: 4%;
+  left: 10%;
+  background: radial-gradient(circle, rgba(3, 118, 242, 0.96) 0%, rgba(3, 118, 242, 0) 72%);
+  animation: auroraOrbitB 11.5s ease-in-out infinite;
+}
+
+.aurora-blob.blob-c {
+  width: 88%;
+  height: 88%;
+  bottom: -20%;
+  right: -14%;
+  background: radial-gradient(circle, rgba(0, 214, 255, 0.88) 0%, rgba(0, 214, 255, 0) 70%);
+  animation: auroraOrbitC 13.5s ease-in-out infinite;
+}
+
+.ai-aurora-fx.chatgpt .blob-a {
+  background: radial-gradient(circle, rgba(0, 206, 255, 0.88) 0%, rgba(0, 206, 255, 0) 70%);
+}
+
+.ai-aurora-fx.chatgpt .blob-b {
+  background: radial-gradient(circle, rgba(16, 108, 250, 0.95) 0%, rgba(16, 108, 250, 0) 72%);
+}
+
+.ai-aurora-fx.chatgpt .blob-c {
+  background: radial-gradient(circle, rgba(132, 122, 255, 0.92) 0%, rgba(132, 122, 255, 0) 70%);
+}
+
+.aurora-sheen {
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(110deg, transparent 35%, rgba(190, 250, 255, 0.16) 50%, transparent 65%);
+  animation: auroraSheenDrift 8.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.aurora-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(4, 11, 28, 0.36) 0%, rgba(4, 11, 28, 0.12) 52%, rgba(4, 11, 28, 0.46) 100%);
+  pointer-events: none;
+}
+
+.aurora-grain {
+  position: absolute;
+  inset: 0;
+  background-image: var(--texture-grain);
+  background-size: 160px 160px;
+  opacity: 0.28;
+  mix-blend-mode: overlay;
+  pointer-events: none;
 }
 
 .board-card.ai-alive {
-  border-color: rgba(180, 244, 255, 0.52);
-  background:
-    linear-gradient(180deg, rgba(5, 14, 34, 0.44) 0%, rgba(5, 14, 34, 0.16) 52%, rgba(5, 14, 34, 0.52) 100%),
-    radial-gradient(ellipse 95% 80% at 14% 16%, rgba(26, 230, 163, 0.94) 0%, rgba(26, 230, 163, 0) 62%),
-    radial-gradient(ellipse 105% 88% at 58% 48%, rgba(3, 113, 222, 0.96) 0%, rgba(3, 113, 222, 0) 68%),
-    radial-gradient(ellipse 80% 72% at 92% 85%, rgba(0, 198, 255, 0.88) 0%, rgba(0, 198, 255, 0) 65%),
-    #081b4d;
-  background-size: 100% 100%, 135% 135%, 135% 135%, 135% 135%, 100% 100%;
+  border-color: rgba(176, 242, 255, 0.48);
+  background: #071949;
   box-shadow: var(--shadow-aurora);
-  animation: auroraPulse 9s ease-in-out infinite;
 }
 
-/* Secondary AI Variant (ChatGPT — Serene Blue / Cobalt / Orchid Genie flavor) */
 .board-card.ai-alive.ai-variant-chatgpt {
-  border-color: rgba(190, 218, 255, 0.52);
-  background:
-    linear-gradient(180deg, rgba(8, 12, 34, 0.42) 0%, rgba(8, 12, 34, 0.16) 52%, rgba(8, 12, 34, 0.5) 100%),
-    radial-gradient(ellipse 90% 75% at 16% 18%, rgba(0, 198, 255, 0.88) 0%, transparent 62%),
-    radial-gradient(ellipse 105% 90% at 54% 52%, rgba(3, 113, 222, 0.96) 0%, transparent 68%),
-    radial-gradient(ellipse 85% 75% at 88% 82%, rgba(124, 130, 255, 0.88) 0%, transparent 64%),
-    #0c1a54;
+  border-color: rgba(186, 212, 255, 0.48);
+  background: #0b164a;
 }
 
-.board-card.ai-alive::before {
-  opacity: 0.25;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.22) 0.7px, transparent 0.7px);
-}
-
+.board-card.ai-alive::before,
 .board-card.ai-alive::after {
-  opacity: 0.26;
+  display: none;
 }
 
 .board-card.ai-alive .kicker-left,
@@ -641,24 +760,26 @@
 .chat-card-compact {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  flex: 1;
+  gap: 5px;
   cursor: pointer;
 }
 
-.chat-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .chat-card-title {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.chat-card-footer {
+  margin-top: auto;
+  padding-top: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
 }
 
 .chat-count-pill {
@@ -904,9 +1025,11 @@
 }
 
 .cursor-tag {
+  position: relative;
+  overflow: hidden;
   margin-left: 11px;
   margin-top: -2px;
-  padding: 2.5px 9px;
+  padding: 2.5px 10px;
   border-radius: var(--radius-pill);
   font-size: 10.5px;
   font-weight: 600;
@@ -914,19 +1037,28 @@
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
 }
 
+.cursor-tag > * {
+  position: relative;
+  z-index: 2;
+}
+
+.cursor-tag > .ai-aurora-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 0 !important;
+}
+
 .cursor-tag.ai {
   color: #ffffff;
   border: 1px solid rgba(180, 245, 255, 0.52);
-  background:
-    radial-gradient(circle at 20% 25%, rgba(26, 230, 163, 0.92), transparent 58%),
-    linear-gradient(125deg, #0371de 0%, #00c4ff 100%);
-  box-shadow: 0 0 18px rgba(3, 113, 222, 0.45);
+  background: #072262;
+  box-shadow: 0 0 18px rgba(3, 113, 222, 0.42);
 }
 
 .cursor-tag.ai-secondary {
   color: #ffffff;
   border: 1px solid rgba(200, 220, 255, 0.5);
-  background: linear-gradient(125deg, #0371de 0%, #7499ff 100%);
+  background: #0b164a;
   box-shadow: 0 0 16px rgba(116, 153, 255, 0.35);
 }
 
@@ -980,15 +1112,23 @@
   gap: 8px;
   padding: 8px 13px;
   border-radius: var(--radius-pill);
-  background:
-    radial-gradient(circle at 18% 30%, rgba(26, 230, 163, 0.9), transparent 58%),
-    radial-gradient(circle at 75% 65%, rgba(0, 196, 255, 0.85), transparent 60%),
-    linear-gradient(125deg, #072973, #0371de);
+  background: #072262;
   border: 1px solid rgba(180, 244, 255, 0.5);
   color: #ffffff;
   font-size: 11.5px;
   font-weight: 500;
   box-shadow: var(--shadow-aurora);
+}
+
+.thinking-pill > * {
+  position: relative;
+  z-index: 2;
+}
+
+.thinking-pill > .ai-aurora-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 0 !important;
 }
 
 .msg-checklist {
@@ -1429,14 +1569,16 @@
 
 .toast {
   position: fixed;
-  bottom: 70px;
+  bottom: 66px;
   left: 50%;
   transform: translateX(-50%);
-  background: #f3f4f6;
-  color: #08090b;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 7px 16px;
+  background: rgba(15, 16, 21, 0.92);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 6px 14px;
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-float);
   z-index: 80;

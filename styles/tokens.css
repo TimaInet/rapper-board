@@ -4,7 +4,7 @@
   --bg-canvas: #08090b;
   --bg-chrome: #0b0c0f;
   --bg-panel: #0f1014;
-  --bg-frame: rgba(15, 16, 20, 0.84);
+  --bg-frame: rgba(12, 13, 17, 0.58);
   --bg-card: #121317;
   --bg-card-hover: #17181d;
   --bg-card-elevated: #1c1e24;
@@ -65,7 +65,7 @@
 
   /* Layout Geometry */
   --topbar-height: 50px;
-  --sidebar-width: 222px;
+  --sidebar-width: 228px;
   --chat-width: 312px;
 }
 
