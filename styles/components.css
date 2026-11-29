@@ -1,4 +1,4 @@
-/* Task Frame (Область) */
+/* Task Frame (Область / Задача) */
 .task-frame {
   position: absolute;
   border-radius: var(--radius-lg);
@@ -22,6 +22,11 @@
   border-color: var(--accent-blue);
   box-shadow: var(--shadow-glow), inset 0 1px 0 rgba(185, 211, 234, 0.22);
   z-index: 3;
+}
+
+.task-frame.drag-over {
+  border-color: var(--accent-green);
+  box-shadow: 0 0 0 2px rgba(110, 231, 183, 0.35);
 }
 
 .frame-handle {
@@ -79,6 +84,17 @@
   color: var(--accent-blue);
 }
 
+.frame-rename-input {
+  background: #0d0f14;
+  border: 1px solid var(--accent-blue);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  outline: none;
+}
+
 .frame-meta {
   font-size: 11px;
   color: var(--text-muted);
@@ -98,6 +114,11 @@
   opacity: 1;
 }
 
+.task-frame:hover .frame-meta,
+.task-frame.selected .frame-meta {
+  display: none;
+}
+
 .frame-action-btn {
   height: 22px;
   padding: 0 7px;
@@ -105,7 +126,8 @@
   background: var(--bg-card-elevated);
   border: 1px solid var(--border-default);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 10.5px;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -166,15 +188,35 @@
   gap: 6px;
   cursor: pointer;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  transition: border-color 0.15s ease, transform 0.14s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
   position: relative;
-  min-height: 82px;
+  min-height: 86px;
 }
 
 .board-card:hover {
   border-color: rgba(185, 211, 234, 0.45);
-  transform: translateY(-1px);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(185, 211, 234, 0.12);
+}
+
+.board-card.card-selected {
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 1px rgba(185, 211, 234, 0.35), 0 10px 24px rgba(0, 0, 0, 0.4);
+}
+
+/* Custom Card Highlights (e.g. Итоговый материал / Утверждено / На ревью) */
+.board-card.highlight-final {
+  border: 1.5px solid rgba(110, 231, 183, 0.55);
+  box-shadow: 0 0 0 1px rgba(110, 231, 183, 0.18), 0 8px 22px rgba(16, 65, 48, 0.25);
+}
+
+.board-card.highlight-blue {
+  border: 1.5px solid rgba(185, 211, 234, 0.65);
+  box-shadow: 0 0 0 1px rgba(185, 211, 234, 0.2), 0 8px 22px rgba(24, 58, 108, 0.25);
+}
+
+.board-card.highlight-amber {
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.18), 0 8px 22px rgba(72, 52, 12, 0.22);
 }
 
 .board-card.card-type-chat {
@@ -185,27 +227,33 @@
   background: linear-gradient(158deg, rgba(27, 32, 39, 0.94) 0%, rgba(17, 20, 25, 0.97) 100%);
 }
 
+.board-card.card-type-mcp {
+  background: linear-gradient(158deg, rgba(27, 36, 48, 0.94) 0%, rgba(15, 20, 28, 0.97) 100%);
+  border-color: rgba(185, 211, 234, 0.32);
+}
+
 .board-card.span-2 {
   grid-column: span 2;
-  min-height: auto;
 }
 
-/* Chamfered Decision Bar inspired by Figma slide 104:1477 */
-.board-card.decision-card {
-  grid-column: span 2;
-  min-height: auto;
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(46, 86, 140, 0.22) 0%, rgba(24, 27, 35, 0.94) 48%);
-  border: 1px solid rgba(185, 211, 234, 0.32);
-  border-left: 3px solid var(--accent-blue);
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+/* Card Resize Handle (allows reshaping note/card into square/rectangle/wide) */
+.card-resize-handle {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 10px;
+  height: 10px;
+  cursor: nwse-resize;
+  opacity: 0;
+  border-right: 1.5px solid var(--accent-blue);
+  border-bottom: 1.5px solid var(--accent-blue);
+  border-bottom-right-radius: 3px;
+  transition: opacity 0.15s ease;
 }
 
-.board-card.decision-card:hover {
-  border-color: var(--accent-blue);
+.board-card:hover .card-resize-handle,
+.board-card.card-selected .card-resize-handle {
+  opacity: 0.75;
 }
 
 .card-kicker {
@@ -226,6 +274,36 @@
   gap: 5px;
 }
 
+.kicker-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.card-badge-pill {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(110, 231, 183, 0.4);
+  background: rgba(110, 231, 183, 0.12);
+  color: var(--accent-green);
+}
+
+.card-badge-pill.blue {
+  border-color: rgba(185, 211, 234, 0.45);
+  background: rgba(185, 211, 234, 0.14);
+  color: var(--accent-blue);
+}
+
+.card-badge-pill.amber {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.12);
+  color: var(--accent-amber);
+}
+
 .kicker-dot {
   width: 5px;
   height: 5px;
@@ -237,6 +315,40 @@
 .kicker-dot.chat { background: var(--accent-purple); }
 .kicker-dot.file { background: var(--accent-amber); }
 .kicker-dot.git { background: var(--accent-green); }
+.kicker-dot.mcp { background: var(--accent-blue); box-shadow: 0 0 6px var(--accent-blue); }
+
+.card-quick-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.board-card:hover .card-quick-tools,
+.board-card.card-selected .card-quick-tools {
+  opacity: 1;
+}
+
+.card-mini-btn {
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border-default);
+  background: rgba(15, 17, 22, 0.85);
+  color: var(--text-muted);
+  font-size: 9.5px;
+  text-transform: none;
+  letter-spacing: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.card-mini-btn:hover {
+  color: var(--accent-blue);
+  border-color: var(--accent-blue);
+}
 
 .card-title {
   font-size: 13px;
@@ -252,27 +364,107 @@
   font-size: 11.5px;
   color: var(--text-secondary);
   line-height: 1.42;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
-.note-lines {
+/* Inline Block-based Note Editor (Google Docs / Notion-like) */
+.note-blocks {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 2px;
-  padding-left: 8px;
-  border-left: 1.5px solid rgba(185, 211, 234, 0.22);
+  cursor: text;
 }
 
-.note-line-preview {
+.note-block-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.note-block-bullet {
+  color: var(--accent-blue);
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1.45;
+  user-select: none;
+}
+
+.note-block-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 1px 3px;
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.42;
+  resize: none;
+  overflow: hidden;
+}
+
+.note-block-input:focus {
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text-primary);
+}
+
+.note-block-input.is-h1 {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.note-block-input.is-h2 {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent-blue);
+}
+
+.note-divider {
+  height: 1px;
+  width: 100%;
+  background: var(--border-strong);
+  margin: 4px 0;
+  position: relative;
+}
+
+.slash-menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  width: 210px;
+  background: var(--bg-card-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: var(--shadow-float);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.slash-menu-item {
+  padding: 5px 8px;
+  border-radius: 5px;
   font-size: 11.5px;
   color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+}
+
+.slash-menu-item:hover {
+  background: var(--bg-hover);
+  color: var(--accent-blue);
+}
+
+.slash-hint-code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
 }
 
 /* Chat Card Preview */
@@ -305,7 +497,7 @@
   max-width: 95%;
 }
 
-/* File Mini Screen Wireframes */
+/* File Mini Screen Wireframes & Real Uploaded File Previews */
 .file-wireframes {
   display: flex;
   align-items: center;
@@ -316,6 +508,23 @@
   background: linear-gradient(180deg, #111319, #151821);
   border: 1px solid var(--border-subtle);
   flex: 1;
+}
+
+.file-thumb-img {
+  width: 100%;
+  max-height: 82px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+}
+
+.file-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
 }
 
 .wireframe-phone {
@@ -351,7 +560,7 @@
   background: rgba(185, 211, 234, 0.65);
 }
 
-/* Git Card */
+/* Git & MCP Cards */
 .git-commits {
   display: flex;
   flex-direction: column;
@@ -372,6 +581,23 @@
 
 .git-plus { color: var(--accent-green); font-weight: 700; }
 .git-mod { color: var(--accent-amber); font-weight: 700; }
+
+.mcp-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.mcp-source-chip {
+  font-size: 9.5px;
+  font-family: var(--font-mono);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(185, 211, 234, 0.08);
+  border: 1px solid rgba(185, 211, 234, 0.22);
+  color: var(--accent-blue);
+}
 
 .status-pill {
   align-self: flex-start;
@@ -415,7 +641,7 @@
 .new-area-ghost {
   position: absolute;
   width: 268px;
-  height: 98px;
+  height: 92px;
   border: 1.5px dashed var(--border-default);
   border-radius: var(--radius-lg);
   display: flex;
@@ -483,7 +709,7 @@
 .msg-group {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .msg-author {
@@ -808,7 +1034,7 @@
   background: rgba(248, 113, 113, 0.18);
 }
 
-/* Projects Grid Screen (Figma-style home) */
+/* Projects Grid Screen */
 .projects-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
