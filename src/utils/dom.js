@@ -53,6 +53,22 @@ export function getFileMetaBadge(filename = '') {
 }
 
 /**
+ * Shared flowing liquid aurora shader markup for AI surfaces.
+ */
+export function renderAuroraFx(variant = '') {
+  return `
+    <div class="ai-aurora-fx ${escapeHtml(variant)}" aria-hidden="true">
+      <span class="aurora-blob blob-a"></span>
+      <span class="aurora-blob blob-b"></span>
+      <span class="aurora-blob blob-c"></span>
+      <span class="aurora-sheen"></span>
+      <span class="aurora-scrim"></span>
+      <span class="aurora-grain"></span>
+    </div>
+  `;
+}
+
+/**
  * Inline SVG icons and official Rapper swirl mark.
  */
 export const ICONS = {
