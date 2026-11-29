@@ -40,17 +40,43 @@ export function pluralRu(count, forms) {
 }
 
 /**
+ * Infer clean file badge label & accent tone from filename.
+ */
+export function getFileMetaBadge(filename = '') {
+  const ext = filename.split('.').pop()?.toLowerCase() || '';
+  if (ext === 'fig') return { label: 'FIG', tone: 'purple' };
+  if (ext === 'pdf') return { label: 'PDF', tone: 'rose' };
+  if (['doc', 'docx', 'rtf'].includes(ext)) return { label: 'DOC', tone: 'blue' };
+  if (['md', 'txt', 'csv', 'json'].includes(ext)) return { label: ext.toUpperCase(), tone: 'emerald' };
+  if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(ext)) return { label: 'IMG', tone: 'amber' };
+  return { label: ext ? ext.toUpperCase().slice(0, 4) : 'FILE', tone: 'slate' };
+}
+
+/**
  * Inline SVG icons and official Rapper swirl mark.
  */
 export const ICONS = {
   rapperSwirl: `
-    <svg width="20" height="20" viewBox="0 0 76 82" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg width="18" height="18" viewBox="0 0 76 82" fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M58.223 0.643383C67.3936 2.81016 73.3306 10.2104 73.3306 19.9751C73.3306 39.2859 52.0311 57.4609 28.158 58.628C28.0384 58.6439 27.9175 58.6553 27.7942 58.6588C27.7529 58.666 27.7107 58.6677 27.6685 58.6695L27.6646 58.6694L27.66 58.6697C23.4679 58.8303 19.0856 60.3988 15.703 62.7566C14.2921 63.74 13.2001 64.7714 12.5804 65.6378C12.5416 65.692 12.5062 65.7434 12.4744 65.7914C13.2541 67.2338 15.817 68.7624 20.0875 69.6128C25.9917 70.7886 33.5181 70.2718 40.6932 68.0156C50.5283 64.9145 58.6666 59.2627 62.0948 53.1183C63.4607 50.6701 63.8865 48.6301 63.4705 46.9091C66.4456 44.1579 68.9902 41.1011 70.9897 37.8315C75.4369 43.3359 76.0278 50.8104 71.7577 58.4638C66.7882 67.3706 56.3376 74.6283 44.0261 78.5103C25.203 84.4291 5.03361 80.644 1.67986 68.2543C1.56292 67.9687 1.47431 67.6667 1.41132 67.3531C1.38877 67.2407 1.27508 66.6762 1.24244 66.5135C1.17401 66.1726 1.11777 65.8897 1.06338 65.6116C0.312147 61.7724 -0.0482481 58.9203 0.00517964 55.8886C0.0493079 53.3817 0.406721 51.0267 1.14901 48.8094L1.20612 48.6472C7.57533 31.4331 15.9106 20.021 30.1639 8.66704C39.3154 1.47309 49.564 -1.40249 58.223 0.643383ZM37.0415 17.2841C31.7202 21.5229 27.3761 25.7038 23.748 30.2871C34.6479 27.3082 46.4139 26.988 55.8679 29.3359C53.5029 32.9106 49.9233 36.2496 45.5773 38.8724C36.1056 38.3086 24.847 40.2927 15.985 44.9371C15.5015 45.1904 14.9976 45.3654 14.4874 45.4632C13.4726 47.5929 12.5328 49.8828 11.6322 52.3188C16.1983 49.6609 21.7696 47.8896 27.1865 47.675C27.1995 47.6725 27.2131 47.6719 27.2267 47.6713C45.7957 46.9318 62.2765 32.9706 62.2765 19.9751C62.2765 10.0098 49.9885 7.10642 37.0415 17.2841Z" fill="currentColor"/>
     </svg>
   `,
   frame: `
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
-      <rect x="2.5" y="2.5" width="11" height="11" rx="2"/>
+      <path d="M5 2v12M11 2v12M2 5h12M2 11h12" stroke-linecap="round"/>
+    </svg>
+  `,
+  group: `
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+      <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/>
+      <rect x="9" y="9" width="4.5" height="4.5" rx="1"/>
+      <path d="M9 4.5h3.5v2M4.5 9v3.5h2" stroke-linecap="round" stroke-dasharray="1.5 1.5"/>
+    </svg>
+  `,
+  page: `
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+      <rect x="3" y="2.5" width="10" height="11" rx="1.8"/>
+      <path d="M5.5 6h5M5.5 8.8h3.5" stroke-linecap="round"/>
     </svg>
   `,
   chevronRight: `
@@ -141,11 +167,6 @@ export const ICONS = {
       <rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/>
       <rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/>
       <rect x="9" y="9" width="4.5" height="4.5" rx="1"/>
-    </svg>
-  `,
-  trash: `
-    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
-      <path d="M3 4.5h10M6 4.5V3h4v1.5M5 4.5v8.5h6V4.5" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
   `,
 };
