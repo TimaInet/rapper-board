@@ -1,7 +1,9 @@
 import {
   addLibraryItem,
   deleteCard,
+  findCardLocation,
   getActiveArea,
+  getActivePage,
   getActiveProject,
   getState,
   saveCard,
@@ -12,9 +14,7 @@ import {
 import { escapeHtml, ICONS } from '../utils/dom.js';
 
 function renderEditCardModal(state, modal) {
-  const project = getActiveProject(state);
-  const area = project.areas.find((a) => a.id === modal.areaId) || getActiveArea(state) || project.areas[0];
-  const existing = modal.cardId ? area?.cards.find((c) => c.id === modal.cardId) : null;
+  const existing = modal.cardId ? findCardLocation(modal.cardId, state)?.card : null;
   const type = existing?.type || modal.cardType || 'git';
 
   return `
@@ -125,10 +125,11 @@ function renderLibraryModal(state, modal) {
 
 function renderAgentsModal(state, modal) {
   const project = getActiveProject(state);
+  const page = getActivePage(state);
   const area =
-    (modal.targetAreaId && project.areas.find((a) => a.id === modal.targetAreaId)) ||
+    (modal.targetAreaId && page.areas.find((a) => a.id === modal.targetAreaId)) ||
     getActiveArea(state) ||
-    project.areas[0];
+    page.areas[0];
 
   const mcpUrl = `https://mcp.rapper.app/v1/projects/${project.id}/areas/${area?.id || 'main'}`;
 
@@ -156,40 +157,46 @@ function renderAgentsModal(state, modal) {
         </div>
 
         <div class="field-group">
-          <span class="field-label">1. Внешний клиент подключается к области «${escapeHtml(area?.title || '')}» по MCP-ссылке</span>
+          <span class="field-label">1. Внешний клиент подключается к задаче «${escapeHtml(area?.title || 'доски')}» по MCP-ссылке</span>
           <div class="code-block">${escapeHtml(mcpUrl)}</div>
         </div>
 
-        <form id="mcp-sim-form" class="library-item" style="gap:10px;border-color:rgba(185,211,234,0.35);">
-          <div class="field-label" style="color:var(--accent-blue)">
-            2. Демо: как результат от внешнего MCP-агента попадает на доску
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <select class="field-select" id="mcp-sim-client">
-              <option value="Claude Desktop">Claude Desktop</option>
-              <option value="Cursor">Cursor</option>
-              <option value="ChatGPT MCP">ChatGPT MCP</option>
-            </select>
-            <select class="field-select" id="mcp-sim-area">
-              ${project.areas
-                .map(
-                  (a) =>
-                    `<option value="${escapeHtml(a.id)}" ${area?.id === a.id ? 'selected' : ''}>Область: ${escapeHtml(a.title)}</option>`
-                )
-                .join('')}
-            </select>
-          </div>
-          <textarea
-            class="field-textarea"
-            id="mcp-sim-summary"
-            style="min-height:68px"
-            placeholder="Например: Прочитал ТЗ и макет, сгенерировал компоненты формы входа и отчёт по edge-case..."
-          ></textarea>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <button type="button" class="btn-secondary" data-copy-text="${escapeHtml(mcpUrl)}">Скопировать MCP-ссылку</button>
-            <button type="submit" class="btn-primary">Прислать результат на доску через MCP</button>
-          </div>
-        </form>
+        ${
+          page.areas.length
+            ? `
+          <form id="mcp-sim-form" class="library-item" style="gap:10px;border-color:rgba(168,207,245,0.35);">
+            <div class="field-label" style="color:var(--accent-blue)">
+              2. Демо: как результат от внешнего MCP-агента попадает в задачу
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <select class="field-select" id="mcp-sim-client">
+                <option value="Claude Desktop">Claude Desktop</option>
+                <option value="Cursor">Cursor</option>
+                <option value="ChatGPT MCP">ChatGPT MCP</option>
+              </select>
+              <select class="field-select" id="mcp-sim-area">
+                ${page.areas
+                  .map(
+                    (a) =>
+                      `<option value="${escapeHtml(a.id)}" ${area?.id === a.id ? 'selected' : ''}>Задача: ${escapeHtml(a.title)}</option>`
+                  )
+                  .join('')}
+              </select>
+            </div>
+            <textarea
+              class="field-textarea"
+              id="mcp-sim-summary"
+              style="min-height:68px"
+              placeholder="Например: Прочитал ТЗ и макет, сгенерировал компоненты формы входа и отчёт..."
+            ></textarea>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <button type="button" class="btn-secondary" data-copy-text="${escapeHtml(mcpUrl)}">Скопировать MCP-ссылку</button>
+              <button type="submit" class="btn-primary">Прислать результат по MCP</button>
+            </div>
+          </form>
+        `
+            : ''
+        }
       </div>
     </div>
   `;
@@ -248,7 +255,7 @@ function renderShareModal(state) {
       </div>
       <div class="modal-body">
         <div class="field-group">
-          <span class="field-label">Ссылка для коллеги (${area ? `область «${escapeHtml(area.title)}»` : 'весь проект'})</span>
+          <span class="field-label">Ссылка для коллеги (${area ? `задача «${escapeHtml(area.title)}»` : 'вся страница'})</span>
           <div class="code-block">${escapeHtml(mcpUrl)}</div>
         </div>
         <div class="field-group">
@@ -299,11 +306,7 @@ export function bindModalEvents(root) {
     const content = root.querySelector('#card-content')?.value.trim();
     if (!title) return;
 
-    const kickerMap = {
-      file: 'ФАЙЛ',
-      git: 'GIT',
-      mcp: 'MCP · ВНЕШНИЙ АГЕНТ',
-    };
+    const kickerMap = { file: 'ФАЙЛ', git: 'GIT', mcp: 'MCP · ВНЕШНИЙ АГЕНТ' };
 
     const payload = {
       id: modal.cardId,
@@ -323,7 +326,7 @@ export function bindModalEvents(root) {
   });
 
   root.querySelector('[data-delete-card]')?.addEventListener('click', (e) => {
-    deleteCard(modal.areaId, e.target.dataset.deleteCard);
+    deleteCard(e.target.dataset.deleteCard);
   });
 
   root.querySelectorAll('[data-switch-lib]').forEach((btn) => {

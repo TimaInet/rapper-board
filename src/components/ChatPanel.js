@@ -1,7 +1,8 @@
 import {
   createNoteFromChatText,
+  findCardLocation,
   getActiveArea,
-  getActiveProject,
+  getActivePage,
   getState,
   publishChatToBoard,
   selectArea,
@@ -15,35 +16,42 @@ import { escapeHtml, ICONS } from '../utils/dom.js';
 
 export function renderChatPanel() {
   const state = getState();
-  const project = getActiveProject(state);
+  const page = getActivePage(state);
   const area = getActiveArea(state);
+  const activeChatCard = state.activeChatCardId
+    ? findCardLocation(state.activeChatCardId, state)?.card
+    : null;
 
-  const isProjectWide = !area;
-  const messages = isProjectWide ? project.projectMessages || [] : area.messages || [];
+  const isProjectWide = !area && !activeChatCard;
+  const messages = activeChatCard
+    ? activeChatCard.messages || []
+    : area
+    ? area.messages || []
+    : page.pageMessages || [];
 
-  const contextHeader = isProjectWide
-    ? `<span>Контекст всего проекта</span><span style="font-weight:400;text-transform:none;letter-spacing:0">${project.areas.length} обл.</span>`
-    : `<span>Контекст для ИИ</span><span style="font-weight:400;text-transform:none;letter-spacing:0">${area.cards.filter((c) => c.includedInContext).length} из ${area.cards.length}</span>`;
+  const contextHeader = area
+    ? `<span>Контекст для ИИ</span><span style="font-weight:400;text-transform:none;letter-spacing:0">${area.cards.filter((c) => c.includedInContext).length} из ${area.cards.length}</span>`
+    : `<span>Контекст страницы</span><span style="font-weight:400;text-transform:none;letter-spacing:0">${page.areas.length} задач</span>`;
 
-  const contextPills = isProjectWide
-    ? project.areas
-        .map(
-          (a) => `
-          <button class="context-pill included" data-jump-area="${escapeHtml(a.id)}" title="Нажмите, чтобы перейти к задаче">
-            <span>${escapeHtml(a.title)}</span>
-          </button>
-        `
-        )
-        .join('')
-    : area.cards
+  const contextPills = area
+    ? area.cards
         .map((card) => {
           const cls = card.includedInContext ? 'context-pill included' : 'context-pill muted';
           return `
-            <button class="${cls}" data-toggle-context="${escapeHtml(card.id)}" title="Нажмите, чтобы включить или исключить из контекста ИИ">
+            <button class="${cls}" data-toggle-context="${escapeHtml(card.id)}" title="Включить или исключить из контекста ИИ">
               <span>${escapeHtml(card.title)}</span>
             </button>
           `;
         })
+        .join('')
+    : page.areas
+        .map(
+          (a) => `
+          <button class="context-pill included" data-jump-area="${escapeHtml(a.id)}" title="Перейти к задаче">
+            <span>${escapeHtml(a.title)}</span>
+          </button>
+        `
+        )
         .join('');
 
   const messagesHtml = messages.length
@@ -72,9 +80,11 @@ export function renderChatPanel() {
                 <button class="msg-action-chip" data-save-note="${escapeHtml(msg.text)}">
                   В заметку
                 </button>
-                <button class="msg-action-chip" data-publish-chat>
-                  Весь чат на доску
-                </button>
+                ${
+                  !activeChatCard
+                    ? `<button class="msg-action-chip" data-publish-chat>На доску</button>`
+                    : ''
+                }
               </div>
             `
             : '';
@@ -97,8 +107,8 @@ export function renderChatPanel() {
       <div style="color:var(--text-muted);font-size:12px;line-height:1.5;padding:8px 2px;">
         ${
           isProjectWide
-            ? 'Общий чат по всему проекту. Спросите о статусе задач, связях между областями или составьте план.'
-            : 'Ваш личный чат с ИИ по этой области. Отмеченные материалы выше подтянутся автоматически, а диалог можно сохранить карточкой на доску.'
+            ? 'Общий чат страницы: видит все задачи и свободные блоки. Выберите задачу на доске или задайте общий вопрос.'
+            : 'Ваш личный чат с ИИ. Сообщения автоматически сохраняются, а диалог можно вынести карточкой на доску.'
         }
       </div>
     `;
@@ -112,6 +122,12 @@ export function renderChatPanel() {
     `
     : '';
 
+  const subtitle = activeChatCard
+    ? `Чат · «${activeChatCard.title}» (автосохранение)`
+    : area
+    ? `Задача · ${area.title}`
+    : `Страница · ${page.name}`;
+
   const models = ['Claude', 'ChatGPT', 'Корпоративная модель'];
 
   return `
@@ -122,9 +138,7 @@ export function renderChatPanel() {
             <div class="chat-title-row">
               <span>Личный чат с ИИ</span>
             </div>
-            <div class="chat-area-subtitle">
-              ${isProjectWide ? `Весь проект · ${escapeHtml(project.name)}` : `Область · ${escapeHtml(area.title)}`}
-            </div>
+            <div class="chat-area-subtitle">${escapeHtml(subtitle)}</div>
           </div>
           <select class="model-select" id="model-select" aria-label="Выбор модели">
             ${models
@@ -137,12 +151,12 @@ export function renderChatPanel() {
         </div>
 
         <div class="chat-header-actions">
-          <button class="chat-mini-btn" data-action="new-chat" title="Начать новый диалог (текущий сохранится на доску, если там есть сообщения)">
+          <button class="chat-mini-btn" data-action="new-chat" title="Начать новый чистый диалог">
             ${ICONS.plus}
             <span>Новый чат</span>
           </button>
-          <button class="chat-mini-btn accent" data-action="publish-chat" title="Сохранить текущий диалог карточкой в область">
-            <span>На доску</span>
+          <button class="chat-mini-btn accent" data-action="publish-chat" title="Сохранить диалог карточкой на доску">
+            <span>${activeChatCard ? 'Синхронизирован ✓' : 'На доску'}</span>
           </button>
         </div>
       </div>
@@ -164,7 +178,7 @@ export function renderChatPanel() {
             id="chat-input"
             class="chat-textarea"
             rows="2"
-            placeholder="${isProjectWide ? 'Спросить ИИ по всему проекту...' : 'Спросить ИИ по области...'}"
+            placeholder="${isProjectWide ? 'Спросить ИИ по странице...' : 'Спросить ИИ по задаче...'}"
           ></textarea>
           <div class="chat-composer-footer">
             <div class="chat-hints">
@@ -182,8 +196,8 @@ export function renderChatPanel() {
 }
 
 export function bindChatPanelEvents(root) {
+  const page = getActivePage();
   const area = getActiveArea();
-  const project = getActiveProject();
   const state = getState();
   const input = root.querySelector('#chat-input');
   const popover = root.querySelector('#mention-popover');
@@ -198,8 +212,7 @@ export function bindChatPanelEvents(root) {
   });
 
   root.querySelector('[data-action="new-chat"]')?.addEventListener('click', () => {
-    const msgs = area ? area.messages : project.projectMessages || [];
-    startNewChat({ saveCurrentToBoard: Boolean(area && msgs.length > 0) });
+    startNewChat();
   });
 
   root.querySelector('[data-action="publish-chat"]')?.addEventListener('click', () => {
@@ -239,10 +252,10 @@ export function bindChatPanelEvents(root) {
     if (trigger === '@') {
       const items = area
         ? area.cards.map((c) => ({ label: c.title, meta: c.kicker, insert: `@${c.title} ` }))
-        : project.areas.map((a) => ({ label: a.title, meta: 'ОБЛАСТЬ', insert: `@${a.title} ` }));
+        : page.areas.map((a) => ({ label: a.title, meta: 'ЗАДАЧА', insert: `@${a.title} ` }));
 
       popover.innerHTML = `
-        <div class="mention-header">${area ? 'Материалы области' : 'Области проекта'}</div>
+        <div class="mention-header">${area ? 'Материалы задачи' : 'Задачи страницы'}</div>
         ${items
           .map(
             (i) => `

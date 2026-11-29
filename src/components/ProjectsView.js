@@ -26,10 +26,12 @@ export function renderProjectsView() {
           ${state.projects
             .map((p) => {
               const isOpen = state.openTabIds.includes(p.id);
+              const totalAreas = p.pages.reduce((sum, pg) => sum + pg.areas.length, 0);
+              const firstAreas = p.pages[0]?.areas || [];
               return `
                 <button class="project-tile ${isOpen ? 'active' : ''}" data-hub-select="${escapeHtml(p.id)}">
                   <div class="project-preview">
-                    ${p.areas
+                    ${firstAreas
                       .slice(0, 2)
                       .map(
                         (area, idx) => `
@@ -46,9 +48,9 @@ export function renderProjectsView() {
                   <div class="project-info">
                     <div class="project-name">
                       <span>${escapeHtml(p.name)}</span>
-                      <span class="sidebar-mcp-tag">${pluralRu(p.areas.length, ['область', 'области', 'областей'])}</span>
+                      <span class="sidebar-mcp-tag">${pluralRu(totalAreas, ['задача', 'задачи', 'задач'])}</span>
                     </div>
-                    <div class="project-meta">Обновлено: ${escapeHtml(p.updatedAt)} · ${state.agents.length} агента MCP</div>
+                    <div class="project-meta">Обновлено: ${escapeHtml(p.updatedAt)} · ${pluralRu(p.pages.length, ['страница', 'страницы', 'страниц'])}</div>
                   </div>
                 </button>
               `;

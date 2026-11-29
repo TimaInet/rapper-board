@@ -1,10 +1,15 @@
 import {
   createAreaInstant,
+  createPageInstant,
   getActiveArea,
+  getActivePage,
   getActiveProject,
   getState,
   renameArea,
+  renamePage,
   selectArea,
+  selectCard,
+  selectPage,
   setModal,
   toggleAreaExpanded,
 } from '../state/store.js';
@@ -22,41 +27,79 @@ function getCardIcon(type) {
 export function renderSidebar() {
   const state = getState();
   const project = getActiveProject(state);
+  const page = getActivePage(state);
   const activeArea = getActiveArea(state);
 
-  const areasHtml = project.areas
+  const pagesHtml = project.pages
+    .map((pg) => {
+      const isActive = pg.id === page.id;
+      return `
+        <button
+          class="sidebar-item ${isActive ? 'active' : ''}"
+          data-page-select="${escapeHtml(pg.id)}"
+          data-page-dbl="${escapeHtml(pg.id)}"
+          title="Клик — открыть страницу, двойной клик — переименовать"
+        >
+          <span class="sidebar-item-left">
+            ${ICONS.page}
+            <span class="sidebar-item-title">${escapeHtml(pg.name)}</span>
+          </span>
+          <span class="sidebar-badge">${pg.areas.length}</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  const areasHtml = page.areas
     .map((area) => {
       const isActive = activeArea?.id === area.id;
       const isExpanded = state.expandedAreaIds.includes(area.id);
 
-      const childrenHtml = isExpanded
-        ? `
+      const renderCardRow = (card) => {
+        const isSelected = state.selectedCardIds.includes(card.id);
+        return `
+          <button
+            class="tree-child-btn ${isSelected ? 'selected' : ''}"
+            data-tree-card="${escapeHtml(area.id)}:${escapeHtml(card.id)}"
+            title="${escapeHtml(card.title)}"
+          >
+            <span class="tree-child-left">
+              ${getCardIcon(card.type)}
+              <span class="tree-child-title">${escapeHtml(card.title)}</span>
+            </span>
+            ${card.badge ? `<span style="font-size:9px;color:var(--accent-blue)">●</span>` : ''}
+          </button>
+        `;
+      };
+
+      let childrenHtml = '';
+      if (isExpanded) {
+        const groups = area.groups || [];
+        const ungrouped = area.cards.filter((c) => !c.groupId);
+        const groupsHtml = groups
+          .map((grp) => {
+            const grpCards = area.cards.filter((c) => c.groupId === grp.id);
+            return `
+              <div style="margin-top:2px;">
+                <div class="tree-group-header">
+                  ${ICONS.group}
+                  <span class="tree-child-title">${escapeHtml(grp.title)}</span>
+                </div>
+                <div class="tree-children" style="margin-left:8px;padding-left:6px;">
+                  ${grpCards.map(renderCardRow).join('')}
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        childrenHtml = `
           <div class="tree-children">
-            ${area.cards
-              .map((card) => {
-                const isCardSelected = state.selectedCardId === card.id;
-                return `
-                  <button
-                    class="tree-child-btn ${isCardSelected ? 'selected' : ''}"
-                    data-tree-card="${escapeHtml(area.id)}:${escapeHtml(card.id)}"
-                    title="${escapeHtml(card.title)}"
-                  >
-                    <span class="tree-child-left">
-                      ${getCardIcon(card.type)}
-                      <span class="tree-child-title">${escapeHtml(card.title)}</span>
-                    </span>
-                    ${
-                      card.badge
-                        ? `<span style="font-size:9px;color:var(--accent-blue)">●</span>`
-                        : ''
-                    }
-                  </button>
-                `;
-              })
-              .join('')}
+            ${ungrouped.map(renderCardRow).join('')}
+            ${groupsHtml}
           </div>
-        `
-        : '';
+        `;
+      }
 
       return `
         <div>
@@ -64,7 +107,7 @@ export function renderSidebar() {
             <button
               class="tree-toggle"
               data-toggle-expand="${escapeHtml(area.id)}"
-              title="${isExpanded ? 'Свернуть содержимое' : 'Развернуть содержимое'}"
+              title="${isExpanded ? 'Свернуть' : 'Развернуть'}"
             >
               ${isExpanded ? ICONS.chevronDown : ICONS.chevronRight}
             </button>
@@ -72,7 +115,7 @@ export function renderSidebar() {
               class="tree-area-btn"
               data-area-select="${escapeHtml(area.id)}"
               data-area-dbl="${escapeHtml(area.id)}"
-              title="Клик — перейти к области, двойной клик — переименовать"
+              title="Клик — перейти к задаче, двойной клик — переименовать"
             >
               ${ICONS.frame}
               <span class="sidebar-item-title">${escapeHtml(area.title)}</span>
@@ -84,42 +127,73 @@ export function renderSidebar() {
     })
     .join('');
 
+  const looseHtml = page.looseCards.length
+    ? `
+      <div style="margin-top:4px;">
+        <div class="sidebar-label" style="padding-top:6px;">На свободной доске</div>
+        ${page.looseCards
+          .map((card) => {
+            const isSelected = state.selectedCardIds.includes(card.id);
+            return `
+              <button
+                class="tree-child-btn ${isSelected ? 'selected' : ''}"
+                data-tree-loose="${escapeHtml(card.id)}"
+              >
+                <span class="tree-child-left">
+                  ${getCardIcon(card.type)}
+                  <span class="tree-child-title">${escapeHtml(card.title)}</span>
+                </span>
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+    `
+    : '';
+
   return `
     <aside class="sidebar">
       <div class="sidebar-section">
         <div class="sidebar-label">
-          <span>Области и слои</span>
-          ${
-            activeArea === null
-              ? '<span style="color:var(--accent-blue);text-transform:none;letter-spacing:0">весь проект</span>'
-              : ''
-          }
+          <span>Страницы</span>
+          <button class="sidebar-mini-plus" data-action="instant-new-page" title="Новая страница">
+            ${ICONS.plus}
+          </button>
+        </div>
+        ${pagesHtml}
+      </div>
+
+      <div class="sidebar-divider"></div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-label">
+          <span>Задачи (Frames)</span>
+          <button class="sidebar-mini-plus" data-action="instant-new-area" title="Новая задача">
+            ${ICONS.plus}
+          </button>
         </div>
         ${areasHtml}
+        ${looseHtml}
         <button class="sidebar-add-btn" data-action="instant-new-area">
           ${ICONS.plus}
-          <span>Новая область</span>
+          <span>Новая задача</span>
         </button>
       </div>
+
+      <div class="sidebar-divider"></div>
 
       <div class="sidebar-section">
         <div class="sidebar-label">Библиотека</div>
         <button class="sidebar-item" data-library-tab="prompts">
-          <span class="sidebar-item-left">
-            <span class="sidebar-item-title">Промпты</span>
-          </span>
+          <span class="sidebar-item-left"><span class="sidebar-item-title">Промпты</span></span>
           <span class="sidebar-badge">${state.library.prompts.length}</span>
         </button>
         <button class="sidebar-item" data-library-tab="skills">
-          <span class="sidebar-item-left">
-            <span class="sidebar-item-title">Скиллы</span>
-          </span>
+          <span class="sidebar-item-left"><span class="sidebar-item-title">Скиллы</span></span>
           <span class="sidebar-badge">${state.library.skills.length}</span>
         </button>
         <button class="sidebar-item" data-library-tab="rules">
-          <span class="sidebar-item-left">
-            <span class="sidebar-item-title">Правила проекта</span>
-          </span>
+          <span class="sidebar-item-left"><span class="sidebar-item-title">Правила проекта</span></span>
           <span class="sidebar-badge">${state.library.rules.length}</span>
         </button>
       </div>
@@ -144,6 +218,34 @@ export function renderSidebar() {
 }
 
 export function bindSidebarEvents(root) {
+  root.querySelectorAll('[data-page-select]').forEach((btn) => {
+    btn.addEventListener('click', () => selectPage(btn.dataset.pageSelect));
+    btn.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      const pageId = btn.dataset.pageDbl;
+      const span = btn.querySelector('.sidebar-item-title');
+      if (!span) return;
+      const current = span.textContent || '';
+      const input = document.createElement('input');
+      input.className = 'frame-rename-input';
+      input.style.width = '100%';
+      input.value = current;
+      span.replaceWith(input);
+      input.focus();
+      input.select();
+      const commit = () => renamePage(pageId, input.value || current);
+      input.addEventListener('blur', commit);
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') { ev.preventDefault(); commit(); }
+        else if (ev.key === 'Escape') selectPage(pageId);
+      });
+    });
+  });
+
+  root.querySelector('[data-action="instant-new-page"]')?.addEventListener('click', () => {
+    createPageInstant();
+  });
+
   root.querySelectorAll('[data-toggle-expand]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -190,8 +292,14 @@ export function bindSidebarEvents(root) {
     });
   });
 
-  root.querySelector('[data-action="instant-new-area"]')?.addEventListener('click', () => {
-    createAreaInstant();
+  root.querySelectorAll('[data-tree-loose]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectCard(null, btn.dataset.treeLoose);
+    });
+  });
+
+  root.querySelectorAll('[data-action="instant-new-area"]').forEach((btn) => {
+    btn.addEventListener('click', () => createAreaInstant());
   });
 
   root.querySelectorAll('[data-library-tab]').forEach((btn) => {
