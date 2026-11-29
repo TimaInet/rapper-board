@@ -32,7 +32,9 @@ function persist() {
       view: state.view,
       openTabIds: state.openTabIds,
       activeProjectId: state.activeProjectId,
+      activePageId: state.activePageId,
       activeAreaId: state.activeAreaId,
+      activeChatCardId: state.activeChatCardId,
       expandedAreaIds: state.expandedAreaIds,
       selectedModel: state.selectedModel,
       showCursors: state.showCursors,
@@ -66,10 +68,40 @@ export function getActiveProject(s = state) {
   return s.projects.find((p) => p.id === s.activeProjectId) || s.projects[0];
 }
 
+export function getActivePage(s = state) {
+  const project = getActiveProject(s);
+  return project.pages.find((pg) => pg.id === s.activePageId) || project.pages[0];
+}
+
 export function getActiveArea(s = state) {
   if (!s.activeAreaId) return null;
-  const project = getActiveProject(s);
-  return project.areas.find((a) => a.id === s.activeAreaId) || null;
+  const page = getActivePage(s);
+  return page.areas.find((a) => a.id === s.activeAreaId) || null;
+}
+
+export function findCardLocation(cardId, s = state) {
+  const page = getActivePage(s);
+  const looseIdx = page.looseCards.findIndex((c) => c.id === cardId);
+  if (looseIdx !== -1) {
+    return { containerType: 'loose', areaId: null, card: page.looseCards[looseIdx] };
+  }
+  for (const area of page.areas) {
+    const c = area.cards.find((item) => item.id === cardId);
+    if (c) return { containerType: 'area', areaId: area.id, card: c };
+  }
+  return null;
+}
+
+function mapActivePage(updater) {
+  return state.projects.map((p) => {
+    if (p.id !== state.activeProjectId) return p;
+    const activePage = getActivePage();
+    return {
+      ...p,
+      updatedAt: 'только что',
+      pages: p.pages.map((pg) => (pg.id === activePage.id ? updater(pg) : pg)),
+    };
+  });
 }
 
 export function showToast(message) {
@@ -85,7 +117,7 @@ export function showToast(message) {
 export function resetDemo() {
   localStorage.removeItem(STORAGE_KEY);
   state = createSeedState();
-  showToast('Демо-данные сброшены к исходному макету');
+  showToast('Демо-данные сброшены');
 }
 
 export function setView(view) {
@@ -133,15 +165,18 @@ export function openProjectTab(projectId) {
   const openTabIds = state.openTabIds.includes(projectId)
     ? state.openTabIds
     : [...state.openTabIds, projectId];
+  const firstPage = project.pages[0];
   state = {
     ...state,
     view: 'board',
     openTabIds,
     activeProjectId: project.id,
-    activeAreaId: project.areas[0]?.id || null,
-    selectedCardId: null,
+    activePageId: firstPage?.id || null,
+    activeAreaId: firstPage?.areas[0]?.id || null,
+    selectedCardIds: [],
+    activeChatCardId: null,
     modal: null,
-    viewport: { x: 12, y: 36, zoom: 1 },
+    viewport: { x: 20, y: 38, zoom: 1 },
   };
   notify();
 }
@@ -158,10 +193,16 @@ export function closeProjectTab(projectId) {
       nextView = 'projects';
     }
   }
+  const nextProj = state.projects.find((p) => p.id === nextActiveId);
+  const nextPage = nextProj?.pages[0];
   state = {
     ...state,
     openTabIds: nextTabs,
     activeProjectId: nextActiveId,
+    activePageId: nextPage?.id || null,
+    activeAreaId: nextPage?.areas[0]?.id || null,
+    selectedCardIds: [],
+    activeChatCardId: null,
     view: nextView,
   };
   notify();
@@ -170,36 +211,48 @@ export function closeProjectTab(projectId) {
 export function createProjectInstant() {
   const idx = state.projects.length + 1;
   const name = `Новый проект ${idx}`;
+  const pageId = uid('page');
   const areaId = uid('area');
   const project = {
     id: uid('proj'),
     name,
     updatedAt: 'только что',
-    connections: [],
-    projectMessages: [],
-    areas: [
+    pages: [
       {
-        id: areaId,
-        title: 'Новая задача 1',
-        x: 32,
-        y: 42,
-        width: 452,
-        height: 300,
-        participantsCount: 1,
-        agentsCount: 1,
-        messages: [],
-        cards: [
+        id: pageId,
+        name: 'Page 1',
+        connections: [],
+        pageMessages: [],
+        looseCards: [],
+        areas: [
           {
-            id: uid('card'),
-            type: 'note',
-            kicker: 'ЗАМЕТКА',
-            title: 'Заметка',
-            span: 2,
-            blocks: [
-              { id: uid('b'), type: 'h1', text: 'Цель и вводные' },
-              { id: uid('b'), type: 'text', text: 'Нажмите / для заголовка, // для подзаголовка или сразу пишите мысли...' },
+            id: areaId,
+            title: 'Новая задача 1',
+            x: 24,
+            y: 38,
+            width: 454,
+            height: 290,
+            participantsCount: 1,
+            agentsCount: 1,
+            messages: [],
+            groups: [],
+            cards: [
+              {
+                id: uid('card'),
+                type: 'note',
+                kicker: 'ЗАМЕТКА',
+                title: 'Заметка',
+                x: 14,
+                y: 14,
+                width: 424,
+                height: 150,
+                blocks: [
+                  { id: uid('b'), type: 'h1', text: 'Цель и вводные' },
+                  { id: uid('b'), type: 'text', text: 'Пишите здесь или нажмите / для выбора блока...' },
+                ],
+                includedInContext: true,
+              },
             ],
-            includedInContext: true,
           },
         ],
       },
@@ -211,13 +264,15 @@ export function createProjectInstant() {
     projects: [project, ...state.projects],
     openTabIds: [...state.openTabIds, project.id],
     activeProjectId: project.id,
+    activePageId: pageId,
     activeAreaId: areaId,
     expandedAreaIds: [...state.expandedAreaIds, areaId],
-    selectedCardId: null,
+    selectedCardIds: [],
+    activeChatCardId: null,
     modal: null,
-    viewport: { x: 12, y: 36, zoom: 1 },
+    viewport: { x: 20, y: 38, zoom: 1 },
   };
-  showToast(`Открыта вкладка «${name}» (двойной клик для переименования)`);
+  showToast(`Открыт «${name}»`);
 }
 
 export function renameProject(projectId, newName) {
@@ -230,16 +285,93 @@ export function renameProject(projectId, newName) {
   notify();
 }
 
-/* Areas & Sidebar Tree */
-export function selectArea(areaId, { center = false, cardId = null } = {}) {
+/* Pages inside a Project (like Figma Pages) */
+export function selectPage(pageId) {
+  const project = getActiveProject();
+  const page = project.pages.find((pg) => pg.id === pageId);
+  if (!page) return;
+  state = {
+    ...state,
+    activePageId: page.id,
+    activeAreaId: page.areas[0]?.id || null,
+    selectedCardIds: [],
+    activeChatCardId: null,
+    viewport: { x: 20, y: 38, zoom: 1 },
+  };
+  notify();
+}
+
+export function createPageInstant() {
+  const project = getActiveProject();
+  const num = project.pages.length + 1;
+  const pageId = uid('page');
+  const newPage = {
+    id: pageId,
+    name: `Page ${num}`,
+    connections: [],
+    pageMessages: [],
+    looseCards: [
+      {
+        id: uid('card'),
+        type: 'note',
+        kicker: 'ЗАМЕТКА',
+        title: 'Идеи страницы',
+        x: 36,
+        y: 44,
+        width: 300,
+        height: 140,
+        blocks: [
+          { id: uid('b'), type: 'h1', text: `Страница ${num}` },
+          { id: uid('b'), type: 'text', text: 'Добавляйте сюда задачи, свободные заметки или чаты.' },
+        ],
+        includedInContext: true,
+      },
+    ],
+    areas: [],
+  };
+
+  state = {
+    ...state,
+    projects: state.projects.map((p) =>
+      p.id === project.id ? { ...p, pages: [...p.pages, newPage] } : p
+    ),
+    activePageId: pageId,
+    activeAreaId: null,
+    selectedCardIds: [],
+    activeChatCardId: null,
+    viewport: { x: 20, y: 38, zoom: 1 },
+  };
+  showToast(`Создана «Page ${num}»`);
+}
+
+export function renamePage(pageId, newName) {
+  const clean = newName.trim();
+  if (!clean) return;
+  state = {
+    ...state,
+    projects: state.projects.map((p) =>
+      p.id === state.activeProjectId
+        ? {
+            ...p,
+            pages: p.pages.map((pg) => (pg.id === pageId ? { ...pg, name: clean } : pg)),
+          }
+        : p
+    ),
+  };
+  notify();
+}
+
+/* Areas (Frames), Groups & Free Selection */
+export function selectArea(areaId, { center = false, cardId = null, additive = false } = {}) {
   if (areaId === null) {
-    state = { ...state, activeAreaId: null, selectedCardId: null };
+    state = { ...state, activeAreaId: null, selectedCardIds: [], activeChatCardId: null };
     notify();
     return;
   }
-  const project = getActiveProject();
-  const area = project.areas.find((a) => a.id === areaId);
+  const page = getActivePage();
+  const area = page.areas.find((a) => a.id === areaId);
   if (!area) return;
+
   let nextViewport = state.viewport;
   if (center) {
     nextViewport = {
@@ -248,15 +380,39 @@ export function selectArea(areaId, { center = false, cardId = null } = {}) {
       y: Math.round(44 - area.y * state.viewport.zoom),
     };
   }
+
+  let nextSelected = cardId ? [cardId] : [];
+  if (cardId && additive) {
+    nextSelected = state.selectedCardIds.includes(cardId)
+      ? state.selectedCardIds.filter((id) => id !== cardId)
+      : [...state.selectedCardIds, cardId];
+  }
+
   const expandedAreaIds = state.expandedAreaIds.includes(areaId)
     ? state.expandedAreaIds
     : [...state.expandedAreaIds, areaId];
+
   state = {
     ...state,
     activeAreaId: areaId,
-    selectedCardId: cardId,
+    selectedCardIds: nextSelected,
     expandedAreaIds,
     viewport: nextViewport,
+  };
+  notify();
+}
+
+export function selectCard(areaId, cardId, { additive = false } = {}) {
+  let nextSelected = [cardId];
+  if (additive) {
+    nextSelected = state.selectedCardIds.includes(cardId)
+      ? state.selectedCardIds.filter((id) => id !== cardId)
+      : [...state.selectedCardIds, cardId];
+  }
+  state = {
+    ...state,
+    activeAreaId: areaId,
+    selectedCardIds: nextSelected,
   };
   notify();
 }
@@ -272,54 +428,48 @@ export function toggleAreaExpanded(areaId) {
   notify();
 }
 
-export function selectCard(areaId, cardId) {
-  state = { ...state, activeAreaId: areaId, selectedCardId: cardId };
-  notify();
-}
-
 export function createAreaInstant(pos) {
-  const project = getActiveProject();
-  const num = project.areas.length + 1;
+  const page = getActivePage();
+  const num = page.areas.length + 1;
   const title = `Новая задача ${num}`;
-  const last = project.areas[project.areas.length - 1];
+  const last = page.areas[page.areas.length - 1];
   const x = pos?.x ?? (last ? last.x : 24);
-  const y = pos?.y ?? (last ? last.y + last.height + 54 : 44);
+  const y = pos?.y ?? (last ? last.y + last.height + 54 : 38);
 
+  const noteId = uid('card');
   const newArea = {
     id: uid('area'),
     title,
     x: Math.round(x),
     y: Math.round(y),
     width: pos?.width || 440,
-    height: pos?.height || 246,
+    height: pos?.height || 236,
     participantsCount: 1,
     agentsCount: 1,
     messages: [],
+    groups: [],
     cards: [
       {
-        id: uid('card'),
+        id: noteId,
         type: 'note',
         kicker: 'ЗАМЕТКА',
         title: 'Заметка',
-        span: 2,
-        blocks: [
-          { id: uid('b'), type: 'text', text: '' },
-        ],
+        x: 14,
+        y: 14,
+        width: 410,
+        height: 140,
+        blocks: [{ id: uid('b'), type: 'text', text: '' }],
         includedInContext: true,
       },
     ],
   };
 
-  const projects = state.projects.map((p) =>
-    p.id === project.id ? { ...p, updatedAt: 'только что', areas: [...p.areas, newArea] } : p
-  );
-
   state = {
     ...state,
-    projects,
+    projects: mapActivePage((pg) => ({ ...pg, areas: [...pg.areas, newArea] })),
     activeAreaId: newArea.id,
     expandedAreaIds: [...state.expandedAreaIds, newArea.id],
-    selectedCardId: newArea.cards[0].id,
+    selectedCardIds: [noteId],
     tool: 'select',
     modal: null,
     history: [
@@ -328,7 +478,7 @@ export function createAreaInstant(pos) {
         time: 'Только что',
         actor: 'Вы',
         areaTitle: title,
-        action: `Создана область «${title}».`,
+        action: `Создана задача «${title}».`,
       },
       ...state.history,
     ],
@@ -339,140 +489,340 @@ export function createAreaInstant(pos) {
 export function renameArea(areaId, newTitle) {
   const clean = newTitle.trim();
   if (!clean) return;
-  const projects = state.projects.map((p) =>
-    p.id === state.activeProjectId
-      ? { ...p, areas: p.areas.map((a) => (a.id === areaId ? { ...a, title: clean } : a)) }
-      : p
-  );
-  state = { ...state, projects };
+  state = {
+    ...state,
+    projects: mapActivePage((pg) => ({
+      ...pg,
+      areas: pg.areas.map((a) => (a.id === areaId ? { ...a, title: clean } : a)),
+    })),
+  };
   notify();
 }
 
 export function updateAreaGeometry(areaId, patch, { persistOnly = false } = {}) {
-  const projects = state.projects.map((proj) => {
-    if (proj.id !== state.activeProjectId) return proj;
-    return {
-      ...proj,
-      areas: proj.areas.map((a) => (a.id === areaId ? { ...a, ...patch } : a)),
-    };
-  });
-  state = { ...state, projects };
+  state = {
+    ...state,
+    projects: mapActivePage((pg) => ({
+      ...pg,
+      areas: pg.areas.map((a) => (a.id === areaId ? { ...a, ...patch } : a)),
+    })),
+  };
   if (persistOnly) persist();
   else notify();
 }
 
-/* Cards: Block Notes, Resize, Customization, Files, MCP */
+/* Free 2D Moving & Reparenting of Cards (Between Frames & Loose Canvas!) */
+export function moveOrReparentCard(cardId, targetAreaId, newX, newY, { persistOnly = false } = {}) {
+  const page = getActivePage();
+  const loc = findCardLocation(cardId);
+  if (!loc) return;
+
+  const movedCard = {
+    ...loc.card,
+    x: Math.round(newX),
+    y: Math.round(newY),
+  };
+
+  // Same container -> just update x, y
+  if (loc.areaId === targetAreaId) {
+    state = {
+      ...state,
+      projects: mapActivePage((pg) => {
+        if (!targetAreaId) {
+          return {
+            ...pg,
+            looseCards: pg.looseCards.map((c) => (c.id === cardId ? movedCard : c)),
+          };
+        }
+        return {
+          ...pg,
+          areas: pg.areas.map((a) =>
+            a.id === targetAreaId
+              ? { ...a, cards: a.cards.map((c) => (c.id === cardId ? movedCard : c)) }
+              : a
+          ),
+        };
+      }),
+    };
+    if (persistOnly) persist();
+    else notify();
+    return;
+  }
+
+  // Reparenting across containers (frame -> frame, frame -> loose, loose -> frame)
+  delete movedCard.groupId;
+  state = {
+    ...state,
+    projects: mapActivePage((pg) => {
+      // Remove from old container
+      let nextLoose = pg.looseCards.filter((c) => c.id !== cardId);
+      let nextAreas = pg.areas.map((a) => ({
+        ...a,
+        cards: a.cards.filter((c) => c.id !== cardId),
+      }));
+
+      // Add to new container
+      if (!targetAreaId) {
+        nextLoose = [...nextLoose, movedCard];
+      } else {
+        nextAreas = nextAreas.map((a) => {
+          if (a.id !== targetAreaId) return a;
+          // Auto-grow frame if card lands near bottom/right edge
+          const minW = Math.max(a.width, movedCard.x + movedCard.width + 16);
+          const minH = Math.max(a.height, movedCard.y + movedCard.height + 16);
+          return {
+            ...a,
+            width: minW,
+            height: minH,
+            cards: [...a.cards, movedCard],
+          };
+        });
+      }
+
+      return { ...pg, looseCards: nextLoose, areas: nextAreas };
+    }),
+    activeAreaId: targetAreaId,
+    selectedCardIds: [cardId],
+  };
+  const targetTitle = targetAreaId
+    ? page.areas.find((a) => a.id === targetAreaId)?.title
+    : 'Свободная доска';
+  showToast(`Блок перенесён → ${targetTitle}`);
+}
+
+/* Groups (Subtasks inside Frame) & Wrapping Loose Cards into a Frame */
+export function groupSelectedCards() {
+  const ids = state.selectedCardIds;
+  if (ids.length < 2) {
+    showToast('Выделите 2+ блока через Shift+клик, чтобы объединить в группу');
+    return;
+  }
+
+  const locs = ids.map((id) => findCardLocation(id)).filter(Boolean);
+  if (locs.length < 2) return;
+
+  const firstAreaId = locs[0].areaId;
+  const sameContainer = locs.every((l) => l.areaId === firstAreaId);
+  if (!sameContainer) {
+    showToast('Для группы выберите блоки внутри одной задачи или на доске');
+    return;
+  }
+
+  // If loose cards -> wrap into a new Frame (Задача)
+  if (!firstAreaId) {
+    wrapSelectedLooseIntoFrame();
+    return;
+  }
+
+  const area = getActivePage().areas.find((a) => a.id === firstAreaId);
+  if (!area) return;
+
+  const minX = Math.min(...locs.map((l) => l.card.x)) - 10;
+  const minY = Math.min(...locs.map((l) => l.card.y)) - 12;
+  const maxX = Math.max(...locs.map((l) => l.card.x + l.card.width)) + 10;
+  const maxY = Math.max(...locs.map((l) => l.card.y + l.card.height)) + 10;
+
+  const grpId = uid('grp');
+  const grpNum = (area.groups?.length || 0) + 1;
+  const newGroup = {
+    id: grpId,
+    title: `Подзадача ${grpNum}`,
+    x: Math.max(8, minX),
+    y: Math.max(8, minY),
+    width: maxX - Math.max(8, minX),
+    height: maxY - Math.max(8, minY),
+  };
+
+  state = {
+    ...state,
+    projects: mapActivePage((pg) => ({
+      ...pg,
+      areas: pg.areas.map((a) =>
+        a.id === firstAreaId
+          ? {
+              ...a,
+              groups: [...(a.groups || []), newGroup],
+              cards: a.cards.map((c) => (ids.includes(c.id) ? { ...c, groupId: grpId } : c)),
+            }
+          : a
+      ),
+    })),
+  };
+  showToast(`Создана группа «${newGroup.title}»`);
+}
+
+export function ungroupGroup(areaId, groupId) {
+  state = {
+    ...state,
+    projects: mapActivePage((pg) => ({
+      ...pg,
+      areas: pg.areas.map((a) =>
+        a.id === areaId
+          ? {
+              ...a,
+              groups: (a.groups || []).filter((g) => g.id !== groupId),
+              cards: a.cards.map((c) =>
+                c.groupId === groupId ? { ...c, groupId: undefined } : c
+              ),
+            }
+          : a
+      ),
+    })),
+  };
+  showToast('Группа расформирована');
+}
+
+export function wrapSelectedLooseIntoFrame() {
+  const page = getActivePage();
+  const ids = state.selectedCardIds;
+  const looseSelected = page.looseCards.filter((c) => ids.includes(c.id));
+  if (!looseSelected.length) return;
+
+  const minX = Math.min(...looseSelected.map((c) => c.x)) - 18;
+  const minY = Math.min(...looseSelected.map((c) => c.y)) - 18;
+  const maxX = Math.max(...looseSelected.map((c) => c.x + c.width)) + 18;
+  const maxY = Math.max(...looseSelected.map((c) => c.y + c.height)) + 18;
+
+  const areaId = uid('area');
+  const title = `Новая задача ${page.areas.length + 1}`;
+  const movedCards = looseSelected.map((c) => ({
+    ...c,
+    x: c.x - minX,
+    y: c.y - minY,
+  }));
+
+  const newArea = {
+    id: areaId,
+    title,
+    x: minX,
+    y: minY,
+    width: Math.max(320, maxX - minX),
+    height: Math.max(200, maxY - minY),
+    participantsCount: 1,
+    agentsCount: 1,
+    messages: [],
+    groups: [],
+    cards: movedCards,
+  };
+
+  state = {
+    ...state,
+    projects: mapActivePage((pg) => ({
+      ...pg,
+      looseCards: pg.looseCards.filter((c) => !ids.includes(c.id)),
+      areas: [...pg.areas, newArea],
+    })),
+    activeAreaId: areaId,
+    expandedAreaIds: [...state.expandedAreaIds, areaId],
+  };
+  showToast(`Собрано в задачу «${title}»`);
+}
+
+/* Creating / Editing Cards */
 export function addInstantNoteCard(areaId) {
-  const targetAreaId = areaId || state.activeAreaId || getActiveProject().areas[0]?.id;
-  if (!targetAreaId) return;
+  const page = getActivePage();
+  const targetArea = areaId ? page.areas.find((a) => a.id === areaId) : getActiveArea();
   const cardId = uid('card');
+
+  const baseCount = targetArea ? targetArea.cards.length : page.looseCards.length;
   const noteCard = {
     id: cardId,
     type: 'note',
     kicker: 'ЗАМЕТКА',
     title: 'Новая заметка',
+    x: targetArea ? 16 + (baseCount % 2) * 214 : 80 + baseCount * 24,
+    y: targetArea ? 16 + Math.floor(baseCount / 2) * 124 : 80 + baseCount * 24,
+    width: 210,
+    height: 126,
     blocks: [{ id: uid('b'), type: 'text', text: '' }],
     includedInContext: true,
   };
 
-  const projects = state.projects.map((p) => {
-    if (p.id !== state.activeProjectId) return p;
-    return {
-      ...p,
-      updatedAt: 'только что',
-      areas: p.areas.map((a) =>
-        a.id === targetAreaId ? { ...a, cards: [...a.cards, noteCard] } : a
-      ),
-    };
-  });
-
-  state = { ...state, projects, activeAreaId: targetAreaId, selectedCardId: cardId };
+  state = {
+    ...state,
+    projects: mapActivePage((pg) => {
+      if (!targetArea) {
+        return { ...pg, looseCards: [...pg.looseCards, noteCard] };
+      }
+      return {
+        ...pg,
+        areas: pg.areas.map((a) => {
+          if (a.id !== targetArea.id) return a;
+          const minH = Math.max(a.height, noteCard.y + noteCard.height + 16);
+          return { ...a, height: minH, cards: [...a.cards, noteCard] };
+        }),
+      };
+    }),
+    activeAreaId: targetArea ? targetArea.id : null,
+    selectedCardIds: [cardId],
+  };
   notify();
   return cardId;
 }
 
-export function updateNoteBlocks(areaId, cardId, blocks, { persistOnly = false } = {}) {
+export function updateNoteBlocks(cardId, blocks, { persistOnly = false } = {}) {
   const firstHeading = blocks.find((b) => (b.type === 'h1' || b.type === 'h2') && b.text.trim());
   const firstLine = blocks.find((b) => b.text.trim());
   const derivedTitle = (firstHeading?.text || firstLine?.text || 'Заметка').trim().slice(0, 32);
 
-  const projects = state.projects.map((p) => {
-    if (p.id !== state.activeProjectId) return p;
-    return {
-      ...p,
-      areas: p.areas.map((a) => {
-        if (a.id !== areaId) return a;
-        return {
-          ...a,
-          cards: a.cards.map((c) =>
-            c.id === cardId ? { ...c, title: derivedTitle, blocks } : c
-          ),
-        };
-      }),
-    };
-  });
+  const patchCard = (c) => (c.id === cardId ? { ...c, title: derivedTitle, blocks } : c);
 
-  state = { ...state, projects };
+  state = {
+    ...state,
+    projects: mapActivePage((pg) => ({
+      ...pg,
+      looseCards: pg.looseCards.map(patchCard),
+      areas: pg.areas.map((a) => ({ ...a, cards: a.cards.map(patchCard) })),
+    })),
+  };
+
   if (persistOnly) persist();
   else notify();
 }
 
-export function updateCardPatch(areaId, cardId, patch, { persistOnly = false } = {}) {
-  const projects = state.projects.map((p) => {
-    if (p.id !== state.activeProjectId) return p;
-    return {
-      ...p,
-      areas: p.areas.map((a) => {
-        if (a.id !== areaId) return a;
-        return {
-          ...a,
-          cards: a.cards.map((c) => (c.id === cardId ? { ...c, ...patch } : c)),
-        };
-      }),
-    };
-  });
-  state = { ...state, projects };
+export function updateCardPatch(cardId, patch, { persistOnly = false } = {}) {
+  const patchCard = (c) => (c.id === cardId ? { ...c, ...patch } : c);
+
+  state = {
+    ...state,
+    projects: mapActivePage((pg) => ({
+      ...pg,
+      looseCards: pg.looseCards.map(patchCard),
+      areas: pg.areas.map((a) => ({ ...a, cards: a.cards.map(patchCard) })),
+    })),
+  };
   if (persistOnly) persist();
   else notify();
 }
 
-export function cycleCardHighlight(areaId, cardId) {
-  const project = getActiveProject();
-  const area = project.areas.find((a) => a.id === areaId);
-  const card = area?.cards.find((c) => c.id === cardId);
-  if (!card) return;
-
+export function cycleCardHighlight(cardId) {
+  const loc = findCardLocation(cardId);
+  if (!loc) return;
   const presets = [
     { highlight: null, badge: null },
     { highlight: 'final', badge: 'Итоговый материал' },
     { highlight: 'blue', badge: 'Утверждено' },
     { highlight: 'amber', badge: 'На проверке' },
   ];
-  const currIdx = presets.findIndex((p) => p.highlight === (card.highlight || null));
+  const currIdx = presets.findIndex((p) => p.highlight === (loc.card.highlight || null));
   const next = presets[(currIdx + 1) % presets.length];
-  updateCardPatch(areaId, cardId, next);
+  updateCardPatch(cardId, next);
   showToast(next.badge ? `Метка: «${next.badge}»` : 'Метка снята');
 }
 
-export function toggleCardSpan(areaId, cardId) {
-  const area = getActiveProject().areas.find((a) => a.id === areaId);
-  const card = area?.cards.find((c) => c.id === cardId);
-  if (!card) return;
-  const nextSpan = card.span === 2 ? 1 : 2;
-  updateCardPatch(areaId, cardId, { span: nextSpan });
-}
-
 export function attachNativeFiles(areaId, fileList) {
-  const targetAreaId = areaId || state.activeAreaId || getActiveProject().areas[0]?.id;
-  if (!targetAreaId || !fileList?.length) return;
+  if (!fileList?.length) return;
+  const page = getActivePage();
+  const targetArea = areaId ? page.areas.find((a) => a.id === areaId) : getActiveArea();
 
-  Array.from(fileList).forEach((file) => {
+  Array.from(fileList).forEach((file, idx) => {
     const isImage = file.type.startsWith('image/');
     const isText =
       file.type.startsWith('text/') ||
       /\.(md|txt|json|js|ts|css|html|csv|py)$/i.test(file.name);
 
     const finalize = (extra = {}) => {
+      const baseCount = (targetArea ? targetArea.cards.length : page.looseCards.length) + idx;
       const card = {
         id: uid('card'),
         type: 'file',
@@ -480,39 +830,45 @@ export function attachNativeFiles(areaId, fileList) {
         title: file.name,
         fileKind: isImage ? 'image' : 'doc',
         fileSize: formatBytes(file.size),
+        x: targetArea ? 16 + (baseCount % 2) * 200 : 120 + baseCount * 24,
+        y: targetArea ? 16 + Math.floor(baseCount / 2) * 100 : 120 + baseCount * 24,
+        width: 196,
+        height: 82,
         content: extra.snippet || `${file.type || 'Файл'} · ${formatBytes(file.size)}`,
         previewUrl: extra.previewUrl || null,
         includedInContext: true,
       };
 
-      const projects = state.projects.map((p) => {
-        if (p.id !== state.activeProjectId) return p;
-        return {
-          ...p,
-          updatedAt: 'только что',
-          areas: p.areas.map((a) =>
-            a.id === targetAreaId ? { ...a, cards: [...a.cards, card] } : a
-          ),
-        };
-      });
-
       state = {
         ...state,
-        projects,
-        activeAreaId: targetAreaId,
-        selectedCardId: card.id,
+        projects: mapActivePage((pg) => {
+          if (!targetArea) return { ...pg, looseCards: [...pg.looseCards, card] };
+          return {
+            ...pg,
+            areas: pg.areas.map((a) =>
+              a.id === targetArea.id
+                ? {
+                    ...a,
+                    height: Math.max(a.height, card.y + card.height + 16),
+                    cards: [...a.cards, card],
+                  }
+                : a
+            ),
+          };
+        }),
+        selectedCardIds: [card.id],
         history: [
           {
             id: uid('hist'),
             time: 'Только что',
             actor: 'Вы',
-            areaTitle: getActiveProject().areas.find((a) => a.id === targetAreaId)?.title || 'Область',
-            action: `Прикреплён файл с компьютера «${file.name}» (${formatBytes(file.size)}).`,
+            areaTitle: targetArea ? targetArea.title : 'Доска',
+            action: `Прикреплён файл «${file.name}» (${formatBytes(file.size)}).`,
           },
           ...state.history,
         ],
       };
-      showToast(`Прикреплён файл «${file.name}»`);
+      showToast(`Файл «${file.name}» добавлен`);
     };
 
     if (isImage && file.size < 450 * 1024) {
@@ -521,7 +877,7 @@ export function attachNativeFiles(areaId, fileList) {
       reader.readAsDataURL(file);
     } else if (isText && file.size < 120 * 1024) {
       const reader = new FileReader();
-      reader.onload = () => finalize({ snippet: String(reader.result || '').slice(0, 140) });
+      reader.onload = () => finalize({ snippet: String(reader.result || '').slice(0, 100) });
       reader.readAsText(file);
     } else {
       finalize();
@@ -531,199 +887,159 @@ export function attachNativeFiles(areaId, fileList) {
 
 export function saveCard(areaId, cardData) {
   const isNew = !cardData.id;
-  const projects = state.projects.map((p) => {
-    if (p.id !== state.activeProjectId) return p;
-    return {
-      ...p,
-      updatedAt: 'только что',
-      areas: p.areas.map((a) => {
-        if (a.id !== areaId) return a;
-        if (isNew) {
-          return {
-            ...a,
-            cards: [...a.cards, { ...cardData, id: uid('card'), includedInContext: true }],
-          };
-        }
-        return {
-          ...a,
-          cards: a.cards.map((c) => (c.id === cardData.id ? { ...c, ...cardData } : c)),
-        };
-      }),
-    };
-  });
+  if (!isNew) {
+    updateCardPatch(cardData.id, cardData);
+    state = { ...state, modal: null };
+    showToast('Изменения сохранены');
+    return;
+  }
 
-  const area = getActiveProject().areas.find((a) => a.id === areaId);
+  const page = getActivePage();
+  const targetArea = areaId ? page.areas.find((a) => a.id === areaId) : getActiveArea();
+  const newCard = {
+    ...cardData,
+    id: uid('card'),
+    x: 16,
+    y: targetArea ? Math.max(16, targetArea.height - 110) : 100,
+    width: 210,
+    height: 98,
+    includedInContext: true,
+  };
+
   state = {
     ...state,
-    projects,
+    projects: mapActivePage((pg) => {
+      if (!targetArea) return { ...pg, looseCards: [...pg.looseCards, newCard] };
+      return {
+        ...pg,
+        areas: pg.areas.map((a) =>
+          a.id === targetArea.id ? { ...a, cards: [...a.cards, newCard] } : a
+        ),
+      };
+    }),
     modal: null,
-    history: [
-      {
-        id: uid('hist'),
-        time: 'Только что',
-        actor: 'Вы',
-        areaTitle: area?.title || 'Область',
-        action: isNew
-          ? `Добавлен элемент «${cardData.title}» (${cardData.kicker}).`
-          : `Обновлён элемент «${cardData.title}».`,
-      },
-      ...state.history,
-    ],
   };
-  showToast(isNew ? `Элемент «${cardData.title}» добавлен` : 'Изменения сохранены');
+  showToast(`Добавлен элемент «${cardData.title}»`);
 }
 
-export function deleteCard(areaId, cardId) {
-  const projects = state.projects.map((p) => {
-    if (p.id !== state.activeProjectId) return p;
-    return {
-      ...p,
-      areas: p.areas.map((a) =>
-        a.id === areaId ? { ...a, cards: a.cards.filter((c) => c.id !== cardId) } : a
-      ),
-    };
-  });
+export function deleteCard(cardId) {
   state = {
     ...state,
-    projects,
-    selectedCardId: state.selectedCardId === cardId ? null : state.selectedCardId,
+    projects: mapActivePage((pg) => ({
+      ...pg,
+      looseCards: pg.looseCards.filter((c) => c.id !== cardId),
+      areas: pg.areas.map((a) => ({
+        ...a,
+        cards: a.cards.filter((c) => c.id !== cardId),
+      })),
+    })),
+    selectedCardIds: state.selectedCardIds.filter((id) => id !== cardId),
+    activeChatCardId: state.activeChatCardId === cardId ? null : state.activeChatCardId,
     modal: null,
   };
   showToast('Элемент удалён');
 }
 
-/* Personal AI Chat, New Chat, Publish Chat to Board, and MCP Simulation */
+/* Personal AI Chat (Synced directly to Chat Card or Area/Page) */
 export function toggleCardInContext(cardId) {
-  const area = getActiveArea();
-  if (!area) return;
-  const projects = state.projects.map((p) => {
-    if (p.id !== state.activeProjectId) return p;
-    return {
-      ...p,
-      areas: p.areas.map((a) => {
-        if (a.id !== area.id) return a;
-        return {
-          ...a,
-          cards: a.cards.map((c) =>
-            c.id === cardId ? { ...c, includedInContext: !c.includedInContext } : c
-          ),
-        };
-      }),
-    };
-  });
-  state = { ...state, projects };
-  notify();
+  const loc = findCardLocation(cardId);
+  if (!loc) return;
+  updateCardPatch(cardId, { includedInContext: !loc.card.includedInContext });
 }
 
-export function startNewChat({ saveCurrentToBoard = false } = {}) {
+export function openChatCardInPanel(cardId) {
+  const loc = findCardLocation(cardId);
+  if (!loc) return;
+  state = {
+    ...state,
+    activeAreaId: loc.areaId,
+    selectedCardIds: [cardId],
+    activeChatCardId: cardId,
+  };
+  showToast(`Чат «${loc.card.title}» открыт справа (автосохранение)`);
+}
+
+export function startNewChat() {
   const area = getActiveArea();
-  const project = getActiveProject();
-  const currentMsgs = area ? area.messages : project.projectMessages || [];
-
-  if (saveCurrentToBoard && area && currentMsgs.length > 0) {
-    publishChatToBoard();
-  }
-
-  const projects = state.projects.map((p) => {
-    if (p.id !== project.id) return p;
-    if (!area) return { ...p, projectMessages: [] };
-    return {
-      ...p,
-      areas: p.areas.map((a) => (a.id === area.id ? { ...a, messages: [] } : a)),
-    };
-  });
-
-  state = { ...state, projects };
-  showToast(saveCurrentToBoard ? 'Чат сохранён на доску, открыт новый диалог' : 'Начат новый диалог');
+  state = {
+    ...state,
+    activeChatCardId: null,
+    projects: mapActivePage((pg) => {
+      if (!area) return { ...pg, pageMessages: [] };
+      return {
+        ...pg,
+        areas: pg.areas.map((a) => (a.id === area.id ? { ...a, messages: [] } : a)),
+      };
+    }),
+  };
+  showToast('Открыт новый чистый диалог');
 }
 
 export function publishChatToBoard() {
-  const project = getActiveProject();
-  const area = getActiveArea() || project.areas[0];
-  if (!area) return;
-  const msgs = getActiveArea() ? area.messages : project.projectMessages || [];
-  if (!msgs.length) {
-    showToast('Сначала задайте вопрос ИИ, чтобы сохранить диалог на доску');
+  const page = getActivePage();
+  const area = getActiveArea();
+  const activeChatCard = state.activeChatCardId ? findCardLocation(state.activeChatCardId)?.card : null;
+
+  if (activeChatCard) {
+    showToast(`Диалог уже синхронизирован с карточкой «${activeChatCard.title}»`);
     return;
   }
+
+  const msgs = area ? area.messages : page.pageMessages || [];
+  if (!msgs.length) {
+    showToast('Сначала отправьте сообщение, чтобы вынести чат на доску');
+    return;
+  }
+
   const lastUser = [...msgs].reverse().find((m) => !m.isAi);
   const lastAi = [...msgs].reverse().find((m) => m.isAi);
-  const title = (lastUser?.text || 'Диалог с ИИ').slice(0, 28);
+  const title = (lastUser?.text || 'Диалог с ИИ').slice(0, 26);
 
   const chatCard = {
     id: uid('card'),
     type: 'chat',
-    kicker: `ЧАТ С ИИ · ${state.selectedModel.toUpperCase()}`,
+    kicker: `ЧАТ · ${state.selectedModel.toUpperCase()}`,
     title,
-    userSnippet: lastUser?.text?.slice(0, 48) || '',
-    aiSnippet: lastAi?.text?.slice(0, 62) || '',
+    x: area ? 16 : 80,
+    y: area ? Math.max(16, area.height - 120) : 140,
+    width: 210,
+    height: 102,
+    userSnippet: lastUser?.text?.slice(0, 44) || '',
+    aiSnippet: lastAi?.text?.slice(0, 56) || '',
     messages: [...msgs],
     includedInContext: true,
   };
 
-  const projects = state.projects.map((p) => {
-    if (p.id !== project.id) return p;
-    return {
-      ...p,
-      updatedAt: 'только что',
-      areas: p.areas.map((a) =>
-        a.id === area.id ? { ...a, cards: [...a.cards, chatCard] } : a
-      ),
-    };
-  });
-
   state = {
     ...state,
-    projects,
-    activeAreaId: area.id,
-    selectedCardId: chatCard.id,
+    projects: mapActivePage((pg) => {
+      if (!area) return { ...pg, pageMessages: [], looseCards: [...pg.looseCards, chatCard] };
+      return {
+        ...pg,
+        areas: pg.areas.map((a) =>
+          a.id === area.id ? { ...a, messages: [], cards: [...a.cards, chatCard] } : a
+        ),
+      };
+    }),
+    activeChatCardId: chatCard.id,
+    selectedCardIds: [chatCard.id],
     history: [
       {
         id: uid('hist'),
         time: 'Только что',
         actor: 'Вы',
-        areaTitle: area.title,
-        action: `Диалог «${title}» опубликован карточкой в область.`,
+        areaTitle: area ? area.title : 'Доска',
+        action: `Чат «${title}» вынесен на доску.`,
       },
       ...state.history,
     ],
   };
-  showToast(`Чат добавлен в «${area.title}»`);
-}
-
-export function loadChatCardIntoPanel(areaId, cardId) {
-  const project = getActiveProject();
-  const area = project.areas.find((a) => a.id === areaId);
-  const card = area?.cards.find((c) => c.id === cardId);
-  if (!area || !card) return;
-  const loadedMessages =
-    card.messages && card.messages.length
-      ? card.messages
-      : [
-          ...(card.userSnippet ? [{ id: uid('m'), author: 'Вы', isAi: false, text: card.userSnippet }] : []),
-          ...(card.aiSnippet ? [{ id: uid('m'), author: state.selectedModel, isAi: true, text: card.aiSnippet }] : []),
-        ];
-
-  const projects = state.projects.map((p) => {
-    if (p.id !== project.id) return p;
-    return {
-      ...p,
-      areas: p.areas.map((a) => (a.id === areaId ? { ...a, messages: loadedMessages } : a)),
-    };
-  });
-
-  state = {
-    ...state,
-    projects,
-    activeAreaId: areaId,
-    selectedCardId: cardId,
-  };
-  showToast(`Открыт чат «${card.title}»`);
+  showToast(`Чат добавлен на доску («${title}»)`);
 }
 
 export function simulateMcpPush(areaId, clientName, summaryText) {
-  const project = getActiveProject();
-  const targetArea = project.areas.find((a) => a.id === areaId) || project.areas[0];
+  const page = getActivePage();
+  const targetArea = page.areas.find((a) => a.id === areaId) || page.areas[0];
   if (!targetArea) return;
 
   const sourcesRead = targetArea.cards
@@ -742,7 +1058,10 @@ export function simulateMcpPush(areaId, clientName, summaryText) {
     title: `Результат от ${clientName}`,
     highlight: 'final',
     badge: 'через MCP',
-    span: 2,
+    x: 14,
+    y: targetArea.height - 10,
+    width: Math.max(260, targetArea.width - 28),
+    height: 108,
     sourcesRead: sourcesRead.length ? sourcesRead : ['Контекст области'],
     content:
       summaryText?.trim() ||
@@ -751,22 +1070,22 @@ export function simulateMcpPush(areaId, clientName, summaryText) {
     includedInContext: true,
   };
 
-  const projects = state.projects.map((p) => {
-    if (p.id !== project.id) return p;
-    return {
-      ...p,
-      updatedAt: 'только что',
-      areas: p.areas.map((a) =>
-        a.id === targetArea.id ? { ...a, cards: [...a.cards, mcpCard] } : a
-      ),
-    };
-  });
-
   state = {
     ...state,
-    projects,
+    projects: mapActivePage((pg) => ({
+      ...pg,
+      areas: pg.areas.map((a) =>
+        a.id === targetArea.id
+          ? {
+              ...a,
+              height: a.height + 124,
+              cards: [...a.cards, mcpCard],
+            }
+          : a
+      ),
+    })),
     activeAreaId: targetArea.id,
-    selectedCardId: mcpCard.id,
+    selectedCardIds: [mcpCard.id],
     modal: null,
     history: [
       {
@@ -774,87 +1093,90 @@ export function simulateMcpPush(areaId, clientName, summaryText) {
         time: `${hh}:${mm}`,
         actor: `${clientName} · MCP`,
         areaTitle: targetArea.title,
-        action: `Внешний агент прислал результат через MCP (прочитано материалов: ${sourcesRead.length}).`,
+        action: `Внешний агент прислал результат через MCP.`,
       },
       ...state.history,
     ],
   };
-  showToast(`Результат от ${clientName} получен в область через MCP`);
+  showToast(`Результат от ${clientName} получен в задачу по MCP`);
 }
 
 export function toggleChecklistItem(msgId, itemId) {
   const area = getActiveArea();
-  const project = getActiveProject();
-  const projects = state.projects.map((p) => {
-    if (p.id !== project.id) return p;
-    if (!area) {
+  const activeChatId = state.activeChatCardId;
+
+  const mapChecklist = (msgs) =>
+    msgs.map((m) =>
+      m.id === msgId && m.checklist
+        ? {
+            ...m,
+            checklist: m.checklist.map((i) => (i.id === itemId ? { ...i, done: !i.done } : i)),
+          }
+        : m
+    );
+
+  if (activeChatId) {
+    const loc = findCardLocation(activeChatId);
+    if (loc) updateCardPatch(activeChatId, { messages: mapChecklist(loc.card.messages || []) });
+    return;
+  }
+
+  state = {
+    ...state,
+    projects: mapActivePage((pg) => {
+      if (!area) return { ...pg, pageMessages: mapChecklist(pg.pageMessages || []) };
       return {
-        ...p,
-        projectMessages: (p.projectMessages || []).map((m) =>
-          m.id === msgId && m.checklist
-            ? { ...m, checklist: m.checklist.map((i) => (i.id === itemId ? { ...i, done: !i.done } : i)) }
-            : m
+        ...pg,
+        areas: pg.areas.map((a) =>
+          a.id === area.id ? { ...a, messages: mapChecklist(a.messages || []) } : a
         ),
       };
-    }
-    return {
-      ...p,
-      areas: p.areas.map((a) => {
-        if (a.id !== area.id) return a;
-        return {
-          ...a,
-          messages: a.messages.map((m) => {
-            if (m.id !== msgId || !m.checklist) return m;
-            return {
-              ...m,
-              checklist: m.checklist.map((item) =>
-                item.id === itemId ? { ...item, done: !item.done } : item
-              ),
-            };
-          }),
-        };
-      }),
-    };
-  });
-  state = { ...state, projects };
+    }),
+  };
   notify();
 }
 
 export function createNoteFromChatText(text) {
-  const project = getActiveProject();
-  const targetArea = getActiveArea() || project.areas[0];
-  if (!targetArea) return;
+  const page = getActivePage();
+  const targetArea = getActiveArea();
   const cardId = uid('card');
   const noteCard = {
     id: cardId,
     type: 'note',
     kicker: 'ЗАМЕТКА',
     title: 'Вывод из чата',
+    x: targetArea ? 16 : 120,
+    y: targetArea ? Math.max(16, targetArea.height - 130) : 140,
+    width: 240,
+    height: 120,
     blocks: [
       { id: uid('b'), type: 'h2', text: 'Вывод из чата с ИИ' },
       { id: uid('b'), type: 'text', text: text.slice(0, 220) },
     ],
     includedInContext: true,
   };
-  const projects = state.projects.map((p) =>
-    p.id === project.id
-      ? {
-          ...p,
-          areas: p.areas.map((a) =>
-            a.id === targetArea.id ? { ...a, cards: [...a.cards, noteCard] } : a
-          ),
-        }
-      : p
-  );
-  state = { ...state, projects, activeAreaId: targetArea.id, selectedCardId: cardId };
-  showToast(`Сохранено заметкой в «${targetArea.title}»`);
+
+  state = {
+    ...state,
+    projects: mapActivePage((pg) => {
+      if (!targetArea) return { ...pg, looseCards: [...pg.looseCards, noteCard] };
+      return {
+        ...pg,
+        areas: pg.areas.map((a) =>
+          a.id === targetArea.id ? { ...a, cards: [...a.cards, noteCard] } : a
+        ),
+      };
+    }),
+    selectedCardIds: [cardId],
+  };
+  showToast('Сохранено заметкой на доску');
 }
 
-function buildSimulatedAiReply(project, area, promptText, model) {
+function buildSimulatedAiReply(page, area, promptText, model) {
   if (!area) {
-    const areaTitles = project.areas.map((a) => `«${a.title}»`).join(', ');
+    const areaTitles = page.areas.map((a) => `«${a.title}»`).join(', ') || 'нет выделенных задач';
     return {
-      text: `Обзор всего проекта «${project.name}» (${project.areas.length} области: ${areaTitles}): все активные материалы синхронизированы, в «Проработка userflow» уже есть результат внешней проверки через MCP. Могу собрать общий план проекта или сравнить статусы задач.`,
+      text: `Обзор страницы «${page.name}» (${page.areas.length} задачи: ${areaTitles}; свободных блоков: ${page.looseCards.length}). Могу собрать общий план или сравнить статусы.`,
     };
   }
 
@@ -867,116 +1189,99 @@ function buildSimulatedAiReply(project, area, promptText, model) {
     return {
       text: `Собрал шаги с опорой на контекст (${contextNames}):`,
       checklist: [
-        { id: uid('chk'), label: 'Сверить требования с заметками области', done: false },
+        { id: uid('chk'), label: 'Сверить требования с заметками', done: false },
         { id: uid('chk'), label: gitCard ? `Проверить ветку ${gitCard.title}` : 'Создать ветку в Git', done: false },
-        { id: uid('chk'), label: 'Отметить итоговую заметку/материал обводкой', done: false },
+        { id: uid('chk'), label: 'Пометить итоговый блок обводкой', done: false },
       ],
     };
   }
 
-  const parts = [`Опираюсь на материалы области «${area.title}»: ${contextNames}.`];
-  if (gitCard) {
-    parts.push(`Текущая ветка Git: ${gitCard.title} (${gitCard.status}).`);
-  }
+  const parts = [`Опираюсь на материалы «${area.title}»: ${contextNames}.`];
+  if (gitCard) parts.push(`Ветка Git: ${gitCard.title} (${gitCard.status}).`);
   if (model === 'Корпоративная модель') {
-    parts.push('Запрос обработан в изолированном корпоративном контуре без передачи файлов во внешние API.');
+    parts.push('Обработано в изолированном корпоративном контуре.');
   } else {
-    parts.push('Можешь сохранить этот диалог карточкой на доску или вынести вывод в заметку.');
+    parts.push('Диалог автоматически сохранён; можно вынести вывод в заметку.');
   }
   return { text: parts.join(' ') };
 }
 
 export function sendChatMessage(rawText) {
   const text = rawText.trim();
-  const project = getActiveProject();
+  const page = getActivePage();
   const area = getActiveArea();
+  const chatCardId = state.activeChatCardId;
   if (!text || state.isAiThinking) return;
 
+  const targetPageId = page.id;
   const targetAreaId = area ? area.id : null;
-  const targetProjectId = project.id;
   const modelName = state.selectedModel;
 
-  const userMsg = {
-    id: uid('msg'),
-    author: 'Вы',
-    isAi: false,
-    text,
-  };
+  const userMsg = { id: uid('msg'), author: 'Вы', isAi: false, text };
 
-  const projectsWithUser = state.projects.map((p) => {
-    if (p.id !== targetProjectId) return p;
-    if (!targetAreaId) {
-      return {
-        ...p,
-        updatedAt: 'только что',
-        projectMessages: [...(p.projectMessages || []), userMsg],
-      };
+  // Append user message to synced Chat Card OR Area OR Page
+  const appendMsg = (msg) => {
+    if (chatCardId) {
+      const loc = findCardLocation(chatCardId);
+      if (loc) {
+        const nextMsgs = [...(loc.card.messages || []), msg];
+        updateCardPatch(chatCardId, {
+          messages: nextMsgs,
+          userSnippet: !msg.isAi ? msg.text.slice(0, 44) : loc.card.userSnippet,
+          aiSnippet: msg.isAi ? msg.text.slice(0, 56) : loc.card.aiSnippet,
+        }, { persistOnly: true });
+      }
+      return;
     }
-    return {
-      ...p,
-      updatedAt: 'только что',
-      areas: p.areas.map((a) =>
-        a.id === targetAreaId ? { ...a, messages: [...a.messages, userMsg] } : a
-      ),
+    state = {
+      ...state,
+      projects: state.projects.map((p) => {
+        if (p.id !== state.activeProjectId) return p;
+        return {
+          ...p,
+          updatedAt: 'только что',
+          pages: p.pages.map((pg) => {
+            if (pg.id !== targetPageId) return pg;
+            if (!targetAreaId) return { ...pg, pageMessages: [...(pg.pageMessages || []), msg] };
+            return {
+              ...pg,
+              areas: pg.areas.map((a) =>
+                a.id === targetAreaId ? { ...a, messages: [...(a.messages || []), msg] } : a
+              ),
+            };
+          }),
+        };
+      }),
     };
-  });
-
-  state = {
-    ...state,
-    projects: projectsWithUser,
-    isAiThinking: true,
   };
+
+  appendMsg(userMsg);
+  state = { ...state, isAiThinking: true };
   notify();
 
   setTimeout(() => {
-    const currentProj = state.projects.find((p) => p.id === targetProjectId);
-    const currentArea = targetAreaId
-      ? currentProj?.areas.find((a) => a.id === targetAreaId)
-      : null;
-    if (!currentProj) {
-      state = { ...state, isAiThinking: false };
-      notify();
-      return;
-    }
+    const currentPage = getActiveProject().pages.find((pg) => pg.id === targetPageId) || getActivePage();
+    const currentArea = targetAreaId ? currentPage.areas.find((a) => a.id === targetAreaId) : null;
+    const reply = buildSimulatedAiReply(currentPage, currentArea, text, modelName);
+    const aiMsg = { id: uid('msg'), author: modelName, isAi: true, ...reply };
 
-    const reply = buildSimulatedAiReply(currentProj, currentArea, text, modelName);
-    const aiMsg = {
-      id: uid('msg'),
-      author: modelName,
-      isAi: true,
-      ...reply,
-    };
-
-    const nextProjects = state.projects.map((p) => {
-      if (p.id !== targetProjectId) return p;
-      if (!targetAreaId) {
-        return { ...p, projectMessages: [...(p.projectMessages || []), aiMsg] };
-      }
-      return {
-        ...p,
-        areas: p.areas.map((a) =>
-          a.id === targetAreaId ? { ...a, messages: [...a.messages, aiMsg] } : a
-        ),
-      };
-    });
-
+    appendMsg(aiMsg);
     state = {
       ...state,
-      projects: nextProjects,
       isAiThinking: false,
       history: [
         {
           id: uid('hist'),
           time: 'Только что',
           actor: modelName,
-          areaTitle: currentArea ? currentArea.title : 'Весь проект',
-          action: `Ответ в чате по запросу «${text.slice(0, 64)}».`,
+          areaTitle: currentArea ? currentArea.title : currentPage.name,
+          action: `Ответ в чате по запросу «${text.slice(0, 60)}».`,
         },
         ...state.history,
       ],
     };
     notify();
-  }, 400);
+  }, 380);
 }
 
 export function addLibraryItem(category, title, body) {
@@ -989,5 +1294,5 @@ export function addLibraryItem(category, title, body) {
       [category]: [item, ...state.library[category]],
     },
   };
-  showToast('Сохранено в библиотеку команды');
+  showToast('Сохранено в библиотеку');
 }
