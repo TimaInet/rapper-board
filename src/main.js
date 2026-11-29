@@ -4,7 +4,15 @@ import { bindModalEvents, renderModal } from './components/Modals.js';
 import { bindProjectsViewEvents, renderProjectsView } from './components/ProjectsView.js';
 import { bindSidebarEvents, renderSidebar } from './components/Sidebar.js';
 import { bindTopBarEvents, renderTopBar } from './components/TopBar.js';
-import { getState, setModal, setTool, setViewport, subscribe } from './state/store.js';
+import {
+  addInstantNoteCard,
+  createAreaInstant,
+  getState,
+  setModal,
+  setTool,
+  setViewport,
+  subscribe,
+} from './state/store.js';
 import { escapeHtml } from './utils/dom.js';
 
 const root = document.getElementById('app');
@@ -57,9 +65,16 @@ window.addEventListener('keydown', (e) => {
 
   if (e.key.toLowerCase() === 'v') setTool('select');
   else if (e.key.toLowerCase() === 'h') setTool('hand');
-  else if (e.key.toLowerCase() === 'f') setModal({ type: 'new-area' });
-  else if ((e.metaKey || e.ctrlKey) && e.key === '0') {
+  else if (e.key.toLowerCase() === 'f') createAreaInstant();
+  else if (e.key.toLowerCase() === 'n') {
+    const newCardId = addInstantNoteCard();
+    if (newCardId) {
+      requestAnimationFrame(() => {
+        document.querySelector(`[data-card-id="${newCardId}"] [data-block-input]`)?.focus();
+      });
+    }
+  } else if ((e.metaKey || e.ctrlKey) && e.key === '0') {
     e.preventDefault();
-    setViewport({ x: 14, y: 36, zoom: 1 });
+    setViewport({ x: 12, y: 36, zoom: 1 });
   }
 });
