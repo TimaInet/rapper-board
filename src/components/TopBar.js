@@ -1,3 +1,4 @@
+import { isBackendEnabled } from '../api/client.js';
 import {
   closeProjectTab,
   createProjectInstant,
@@ -39,12 +40,19 @@ export function renderTopBar() {
     )
     .join('');
 
+  const backendLive = isBackendEnabled();
+
   return `
     <header class="topbar">
       <div class="topbar-left">
-        <button class="brand-pill" data-action="go-projects" title="Все проекты">
+        <button
+          class="brand-pill"
+          data-action="go-projects"
+          title="${backendLive ? 'Режим: Фронт + Бэк (SQLite)' : 'Режим: Только фронт (демо в браузере)'}"
+        >
           ${ICONS.rapperSwirl}
           <span>rapper</span>
+          <span class="brand-mode-tag ${backendLive ? 'is-server' : ''}">${backendLive ? 'БД' : 'Демо'}</span>
         </button>
 
         <div class="tab-strip" role="tablist" aria-label="Вкладки проектов">

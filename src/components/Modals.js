@@ -1,3 +1,4 @@
+import { getApiBase, isBackendEnabled } from '../api/client.js';
 import {
   addLibraryItem,
   deleteCard,
@@ -131,7 +132,11 @@ function renderAgentsModal(state, modal) {
     getActiveArea(state) ||
     page.areas[0];
 
-  const mcpUrl = `https://mcp.rapper.app/v1/projects/${project.id}/areas/${area?.id || 'main'}`;
+  const backendLive = isBackendEnabled();
+  const base = getApiBase() || '';
+  const mcpUrl = backendLive
+    ? `${window.location.origin}${base}/api/mcp/push`
+    : `https://mcp.rapper.app/v1/projects/${project.id}/areas/${area?.id || 'main'}`;
 
   return `
     <div class="modal-card wide">
