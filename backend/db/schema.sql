@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS cards (
   page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
   area_id TEXT REFERENCES areas(id) ON DELETE CASCADE,
   group_id TEXT REFERENCES card_groups(id) ON DELETE SET NULL,
-  card_type TEXT NOT NULL, -- note | chat | file | git | mcp
+  card_type TEXT NOT NULL,
   title TEXT NOT NULL,
   kicker TEXT NOT NULL DEFAULT '',
   x INTEGER NOT NULL DEFAULT 0,
@@ -53,11 +53,20 @@ CREATE TABLE IF NOT EXISTS cards (
 
 CREATE TABLE IF NOT EXISTS chat_messages (
   id TEXT PRIMARY KEY,
-  scope_type TEXT NOT NULL, -- card | area | page
+  scope_type TEXT NOT NULL,
   scope_id TEXT NOT NULL,
   author TEXT NOT NULL,
   is_ai INTEGER NOT NULL DEFAULT 0,
   body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS uploaded_files (
+  id TEXT PRIMARY KEY,
+  original_name TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  storage_name TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
