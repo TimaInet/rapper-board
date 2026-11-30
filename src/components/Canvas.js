@@ -7,6 +7,7 @@ import {
   findCardLocation,
   getActiveArea,
   getActivePage,
+  getAreaMinBounds,
   getState,
   groupSelectedCards,
   isBoardAiLive,
@@ -385,6 +386,7 @@ function syncPlateauLighting(viewportEl, stageEl, page, state, vp, override = {}
   litDotsEl.style.backgroundPosition = `${bx}px ${by}px`;
 
   if (!emitters.length) {
+    litDotsEl.style.opacity = '0';
     litDotsEl.style.maskImage = 'none';
     litDotsEl.style.webkitMaskImage = 'none';
     return;
@@ -400,6 +402,7 @@ function syncPlateauLighting(viewportEl, stageEl, page, state, vp, override = {}
   const maskVal = cones.join(', ');
   litDotsEl.style.maskImage = maskVal;
   litDotsEl.style.webkitMaskImage = maskVal;
+  litDotsEl.style.opacity = '1';
 }
 
 function renderCursors(page) {
@@ -953,6 +956,21 @@ export function bindCanvasEvents(root) {
         targetCardEl.style.width = `${nextW}px`;
         targetCardEl.style.minHeight = `${nextH}px`;
         updateCardPatch(cardId, { width: nextW, height: nextH }, { persistOnly: true });
+        if (loc.areaId) {
+          const parentEl = viewport.querySelector(`[data-frame-id="${loc.areaId}"]`);
+          const parentArea = getActivePage().areas.find((a) => a.id === loc.areaId);
+          if (parentEl && parentArea) {
+            const { minWidth, minHeight } = getAreaMinBounds(parentArea);
+            if (minWidth > parentArea.width || minHeight > parentArea.height) {
+              const growW = Math.max(parentArea.width, minWidth);
+              const growH = Math.max(parentArea.height, minHeight);
+              parentEl.style.width = `${growW}px`;
+              parentEl.style.height = `${growH}px`;
+              updateAreaGeometry(loc.areaId, { width: growW, height: growH }, { persistOnly: true });
+            }
+          }
+        }
+        syncPlateauLighting(viewport, stage, getActivePage(), getState(), getState().viewport);
       };
 
       const onUp = () => {
@@ -1066,20 +1084,25 @@ export function bindCanvasEvents(root) {
       const startY = e.clientY;
       const orig = { x: area.x, y: area.y, width: area.width, height: area.height };
       const zoom = getState().viewport.zoom;
+      const domHeights = {};
+      frameEl.querySelectorAll('[data-card-id]').forEach((el) => {
+        domHeights[el.dataset.cardId] = Math.round(el.getBoundingClientRect().height / zoom);
+      });
+      const { minWidth, minHeight } = getAreaMinBounds(area, domHeights);
 
       const onMove = (ev) => {
         const dx = (ev.clientX - startX) / zoom;
         const dy = (ev.clientY - startY) / zoom;
         let next = { ...orig };
-        if (corner.includes('e')) next.width = Math.max(280, orig.width + dx);
-        if (corner.includes('s')) next.height = Math.max(180, orig.height + dy);
+        if (corner.includes('e')) next.width = Math.max(minWidth, orig.width + dx);
+        if (corner.includes('s')) next.height = Math.max(minHeight, orig.height + dy);
         if (corner.includes('w')) {
-          const w = Math.max(280, orig.width - dx);
+          const w = Math.max(minWidth, orig.width - dx);
           next.x = orig.x + (orig.width - w);
           next.width = w;
         }
         if (corner.includes('n')) {
-          const h = Math.max(180, orig.height - dy);
+          const h = Math.max(minHeight, orig.height - dy);
           next.y = orig.y + (orig.height - h);
           next.height = h;
         }
@@ -1097,7 +1120,11 @@ export function bindCanvasEvents(root) {
           },
           { persistOnly: true }
         );
-        updateLiveConnectorsInDom(stage, getActivePage());
+        const pg = getActivePage();
+        updateLiveConnectorsInDom(stage, pg);
+        syncPlateauLighting(viewport, stage, pg, getState(), getState().viewport, {
+          areas: { [areaId]: { x: Math.round(next.x), y: Math.round(next.y) } },
+        });
       };
 
       const onUp = () => {
