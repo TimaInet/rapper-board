@@ -54,6 +54,23 @@
   color: #ffffff;
 }
 
+.brand-mode-tag {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+}
+
+.brand-mode-tag.is-server {
+  color: #1ae6a3;
+  border-color: rgba(26, 230, 163, 0.38);
+  background: rgba(26, 230, 163, 0.1);
+}
+
 /* Segmented Pill Rail matching presentation top nav */
 .tab-strip {
   display: inline-flex;
