@@ -556,11 +556,7 @@
   background-image: radial-gradient(rgba(96, 238, 255, 0.95) 1.35px, transparent 1.35px);
   background-size: 24px 24px;
   opacity: 0;
-  transition: opacity 0.45s ease;
-}
-
-.canvas-viewport.ai-live .canvas-dots-lit {
-  opacity: 1;
+  transition: opacity 0.35s ease;
 }
 
 .canvas-viewport.panning-mode {
