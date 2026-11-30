@@ -531,12 +531,32 @@ export function renameArea(areaId, newTitle) {
   notify();
 }
 
+export function getAreaMinBounds(area, domHeights = {}) {
+  const items = [...(area?.cards || []), ...(area?.groups || [])];
+  if (!items.length) return { minWidth: 240, minHeight: 160 };
+  let maxRight = 240;
+  let maxBottom = 160;
+  items.forEach((item) => {
+    const renderedH = domHeights[item.id] || item.height || 0;
+    maxRight = Math.max(maxRight, (item.x || 0) + (item.width || 0) + 12);
+    maxBottom = Math.max(maxBottom, (item.y || 0) + renderedH + 14);
+  });
+  return { minWidth: Math.ceil(maxRight), minHeight: Math.ceil(maxBottom) };
+}
+
 export function updateAreaGeometry(areaId, patch, { persistOnly = false } = {}) {
   state = {
     ...state,
     projects: mapActivePage((pg) => ({
       ...pg,
-      areas: pg.areas.map((a) => (a.id === areaId ? { ...a, ...patch } : a)),
+      areas: pg.areas.map((a) => {
+        if (a.id !== areaId) return a;
+        const { minWidth, minHeight } = getAreaMinBounds(a);
+        const next = { ...a, ...patch };
+        if (patch.width !== undefined) next.width = Math.max(minWidth, Math.round(patch.width));
+        if (patch.height !== undefined) next.height = Math.max(minHeight, Math.round(patch.height));
+        return next;
+      }),
     })),
   };
   if (persistOnly) persist();
@@ -568,11 +588,17 @@ export function moveOrReparentCard(cardId, targetAreaId, newX, newY, { persistOn
         }
         return {
           ...pg,
-          areas: pg.areas.map((a) =>
-            a.id === targetAreaId
-              ? { ...a, cards: a.cards.map((c) => (c.id === cardId ? movedCard : c)) }
-              : a
-          ),
+          areas: pg.areas.map((a) => {
+            if (a.id !== targetAreaId) return a;
+            const nextCards = a.cards.map((c) => (c.id === cardId ? movedCard : c));
+            const { minWidth, minHeight } = getAreaMinBounds({ ...a, cards: nextCards });
+            return {
+              ...a,
+              width: Math.max(a.width, minWidth),
+              height: Math.max(a.height, minHeight),
+              cards: nextCards,
+            };
+          }),
         };
       }),
     };
