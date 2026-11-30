@@ -1,3 +1,12 @@
+import {
+  askAiBackend,
+  clearRemoteWorkspace,
+  isBackendEnabled,
+  pushMcpBackend,
+  pushWorkspaceToServer,
+  syncWorkspaceFromServer,
+  uploadFileToServer,
+} from '../api/client.js';
 import { createSeedState, STORAGE_KEY } from '../data/seed.js';
 import { formatBytes, uid } from '../utils/dom.js';
 
@@ -28,35 +37,69 @@ function loadInitialState() {
 let state = loadInitialState();
 const listeners = new Set();
 let toastTimer = null;
+let remoteSyncTimer = null;
 
-function persist() {
+function buildSnapshot(s = state) {
+  return {
+    view: s.view,
+    openTabIds: s.openTabIds,
+    activeProjectId: s.activeProjectId,
+    activePageId: s.activePageId,
+    activeAreaId: s.activeAreaId,
+    activeChatCardId: s.activeChatCardId,
+    expandedAreaIds: s.expandedAreaIds,
+    selectedModel: s.selectedModel,
+    showCursors: s.showCursors,
+    showConnectors: s.showConnectors,
+    viewport: s.viewport,
+    library: s.library,
+    history: s.history,
+    projects: s.projects,
+  };
+}
+
+function persist({ skipRemote = false } = {}) {
+  const snapshot = buildSnapshot();
   try {
-    const snapshot = {
-      view: state.view,
-      openTabIds: state.openTabIds,
-      activeProjectId: state.activeProjectId,
-      activePageId: state.activePageId,
-      activeAreaId: state.activeAreaId,
-      activeChatCardId: state.activeChatCardId,
-      expandedAreaIds: state.expandedAreaIds,
-      selectedModel: state.selectedModel,
-      showCursors: state.showCursors,
-      showConnectors: state.showConnectors,
-      viewport: state.viewport,
-      library: state.library,
-      history: state.history,
-      projects: state.projects,
-    };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
   } catch {
     // Ignore quota errors
   }
+
+  if (!skipRemote && isBackendEnabled()) {
+    clearTimeout(remoteSyncTimer);
+    remoteSyncTimer = setTimeout(() => {
+      pushWorkspaceToServer(snapshot);
+    }, 260);
+  }
 }
 
-function notify() {
-  persist();
+function notify({ skipRemote = false } = {}) {
+  persist({ skipRemote });
   listeners.forEach((fn) => fn(state));
 }
+
+async function hydrateFromBackend() {
+  if (!isBackendEnabled()) return;
+  const remoteState = await syncWorkspaceFromServer();
+  if (remoteState && Array.isArray(remoteState.projects) && remoteState.projects.length > 0) {
+    state = {
+      ...createSeedState(),
+      ...remoteState,
+      activeChatCardId: null,
+      aiBurstCardIds: [],
+      hasAiSessionGlow: false,
+      isAiThinking: false,
+      toast: null,
+      modal: null,
+    };
+    notify({ skipRemote: true });
+    return;
+  }
+  await pushWorkspaceToServer(buildSnapshot());
+}
+
+hydrateFromBackend();
 
 export function subscribe(fn) {
   listeners.add(fn);
@@ -138,6 +181,9 @@ export function showToast(message) {
 export function resetDemo() {
   localStorage.removeItem(STORAGE_KEY);
   state = createSeedState();
+  if (isBackendEnabled()) {
+    clearRemoteWorkspace().then(() => pushWorkspaceToServer(buildSnapshot(state)));
+  }
   showToast('Демо-данные сброшены');
 }
 
@@ -894,6 +940,7 @@ export function attachNativeFiles(areaId, fileList) {
         height: 82,
         content: extra.snippet || `${file.type || 'Файл'} · ${formatBytes(file.size)}`,
         previewUrl: extra.previewUrl || null,
+        fileUrl: extra.fileUrl || null,
         includedInContext: true,
       };
 
@@ -929,16 +976,36 @@ export function attachNativeFiles(areaId, fileList) {
       showToast(`Файл «${file.name}» добавлен`);
     };
 
-    if (isImage && file.size < 450 * 1024) {
-      const reader = new FileReader();
-      reader.onload = () => finalize({ previewUrl: reader.result });
-      reader.readAsDataURL(file);
-    } else if (isText && file.size < 120 * 1024) {
-      const reader = new FileReader();
-      reader.onload = () => finalize({ snippet: String(reader.result || '').slice(0, 100) });
-      reader.readAsText(file);
+    const handleLocalFallback = () => {
+      if (isImage && file.size < 450 * 1024) {
+        const reader = new FileReader();
+        reader.onload = () => finalize({ previewUrl: reader.result });
+        reader.readAsDataURL(file);
+      } else if (isText && file.size < 120 * 1024) {
+        const reader = new FileReader();
+        reader.onload = () => finalize({ snippet: String(reader.result || '').slice(0, 100) });
+        reader.readAsText(file);
+      } else {
+        finalize();
+      }
+    };
+
+    if (isBackendEnabled() && file.size < 15 * 1024 * 1024) {
+      uploadFileToServer(file)
+        .then((uploaded) => {
+          if (!uploaded) {
+            handleLocalFallback();
+            return;
+          }
+          finalize({
+            fileUrl: uploaded.url,
+            previewUrl: isImage ? uploaded.url : null,
+            snippet: `Сохранено на сервере · ${formatBytes(file.size)}`,
+          });
+        })
+        .catch(handleLocalFallback);
     } else {
-      finalize();
+      handleLocalFallback();
     }
   });
 }
@@ -1161,6 +1228,14 @@ export function simulateMcpPush(areaId, clientName, summaryText) {
       ...state.history,
     ],
   };
+  if (isBackendEnabled()) {
+    pushMcpBackend({
+      areaId: targetArea.id,
+      clientName,
+      summary: mcpCard.content,
+      sources: mcpCard.sourcesRead,
+    });
+  }
   showToast(`Результат от ${clientName} получен в задачу по MCP`);
 }
 
@@ -1322,11 +1397,10 @@ export function sendChatMessage(rawText) {
   state = { ...state, isAiThinking: true };
   notify();
 
-  setTimeout(() => {
+  const finishReply = (reply) => {
     const currentPage = getActiveProject().pages.find((pg) => pg.id === targetPageId) || getActivePage();
     const currentArea = targetAreaId ? currentPage.areas.find((a) => a.id === targetAreaId) : null;
-    const reply = buildSimulatedAiReply(currentPage, currentArea, text, modelName);
-    const aiMsg = { id: uid('msg'), author: modelName, isAi: true, ...reply };
+    const aiMsg = { id: uid('msg'), author: reply.author || modelName, isAi: true, ...reply };
 
     appendMsg(aiMsg);
     state = {
@@ -1352,6 +1426,44 @@ export function sendChatMessage(rawText) {
       ],
     };
     notify();
+  };
+
+  if (isBackendEnabled()) {
+    const contextCards = (area ? area.cards : [...page.looseCards, ...page.areas.flatMap((a) => a.cards)])
+      .filter((c) => c.includedInContext)
+      .slice(0, 12)
+      .map((c) => ({
+        type: c.type,
+        title: c.title,
+        snippet: c.aiSnippet || c.content || (c.blocks || []).map((b) => b.text).join(' '),
+      }));
+
+    askAiBackend({
+      model: modelName,
+      prompt: text,
+      scopeType: chatCardId ? 'card' : targetAreaId ? 'area' : 'page',
+      scopeId: chatCardId || targetAreaId || targetPageId,
+      areaTitle: area?.title || null,
+      pageName: page.name,
+      contextCards,
+    })
+      .then((serverReply) => {
+        if (serverReply) {
+          finishReply(serverReply);
+        } else {
+          finishReply(buildSimulatedAiReply(page, area, text, modelName));
+        }
+      })
+      .catch(() => {
+        finishReply(buildSimulatedAiReply(page, area, text, modelName));
+      });
+    return;
+  }
+
+  setTimeout(() => {
+    const currentPage = getActiveProject().pages.find((pg) => pg.id === targetPageId) || getActivePage();
+    const currentArea = targetAreaId ? currentPage.areas.find((a) => a.id === targetAreaId) : null;
+    finishReply(buildSimulatedAiReply(currentPage, currentArea, text, modelName));
   }, 380);
 }
 
